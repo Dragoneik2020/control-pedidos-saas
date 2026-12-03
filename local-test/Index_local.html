@@ -66,8 +66,29 @@
     .cal-cell { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; min-height: 65px; padding: 3px; font-size: 0.65rem; overflow: hidden; }
     .cal-cell.today { border: 1.5px solid #818cf8; background: rgba(99, 102, 241, 0.15); }
     .cal-cell.other { opacity: 0.25; }
+    .cal-cell { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+    .cal-cell:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); }
+    .cal-cell.other { cursor: default; }
+    .cal-cell.other:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.08); }
+    .cal-cell-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px; }
+    .cal-count { font-size: 0.55rem; font-weight: 700; color: #c7d2fe; background: rgba(99,102,241,0.25); padding: 1px 5px; border-radius: 999px; line-height: 1.3; }
     .cal-event { background: #6366f1; color: #fff; font-size: 0.58rem; padding: 2px 4px; border-radius: 4px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 600; }
     .cal-event.urg { background: #f43f5e; }
+    .cal-more { font-size: 0.56rem; color: #a5b4fc; margin-top: 2px; padding-left: 2px; font-weight: 600; }
+
+    /* Detalle del día */
+    .dia-overlay { position: fixed; inset: 0; background: rgba(2,6,23,0.55); backdrop-filter: blur(4px); display: none; align-items: flex-end; justify-content: center; z-index: 1200; padding: 16px; }
+    .dia-overlay.show { display: flex; }
+    .dia-panel { width: 100%; max-width: 720px; max-height: min(78vh, 720px); background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.45); display: flex; flex-direction: column; overflow: hidden; }
+    .dia-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .dia-title { font-size: 1.1rem; font-weight: 700; color: #fff; margin: 0; line-height: 1.2; }
+    .dia-sub { font-size: 0.78rem; color: #94a3b8; margin-top: 4px; }
+    .dia-close { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 1rem; flex-shrink: 0; }
+    .dia-body { padding: 14px 18px 18px; overflow-y: auto; }
+    .dia-resumen { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .dia-chip { font-size: 0.72rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,0.07); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.08); }
+    .dia-vacio { padding: 28px 16px; text-align: center; color: #94a3b8; font-size: 0.9rem; }
+    @media (min-width: 700px) { .dia-overlay { align-items: center; } }
 
     /* Dock Inferior */
     .bottom-dock { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 420px; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 50px; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; z-index: 999; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -236,6 +257,22 @@
     </div>
   </div>
 
+  <div class="dia-overlay" id="dia-overlay" onclick="cerrarDiaOverlay(event)">
+    <div class="dia-panel" role="dialog" aria-modal="true" aria-labelledby="dia-titulo">
+      <div class="dia-head">
+        <div>
+          <h3 class="dia-title" id="dia-titulo">Día</h3>
+          <div class="dia-sub" id="dia-sub"></div>
+        </div>
+        <button class="dia-close" onclick="cerrarDia()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="dia-body">
+        <div class="dia-resumen" id="dia-resumen"></div>
+        <div id="dia-lista"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Dock Inferior -->
   <div class="bottom-dock">
     <button class="dock-item active" id="nav-pedidos" onclick="verSeccion('pedidos')"><i class="fa-solid fa-layer-group"></i><span>Activos</span></button>
@@ -248,6 +285,11 @@
   <script>
     let pedidosData = [];
     let historialData = [];
+    let diaAbierto = null;
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && diaAbierto) cerrarDia();
+    });
     let fechaCal = new Date();
     let appConfig = configDefectoUI();
 
@@ -315,6 +357,7 @@
     }
 
     function verSeccion(sec) {
+      if (sec !== 'calendario') cerrarDia();
       document.getElementById('sec-pedidos').style.display = (sec === 'pedidos') ? 'block' : 'none';
       document.getElementById('sec-historial').style.display = (sec === 'historial') ? 'block' : 'none';
       document.getElementById('sec-form').style.display = (sec === 'form') ? 'block' : 'none';
@@ -385,6 +428,8 @@
           actualizarKPIs(pedidosData);
           let activos = pedidosData.filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado');
           pintarPedidos(activos, 'lista-cards', 'No hay pedidos activos');
+          if (diaAbierto) renderDia(diaAbierto);
+          if (document.getElementById('sec-calendario').style.display !== 'none') dibujarCalendario();
         } catch (e) {
           console.error('Error al procesar respuesta:', e);
           notificar('⚠️ Error al procesar datos: ' + (e && e.message ? e.message : String(e)));
@@ -417,6 +462,8 @@
         historialData = respuesta;
         actualizarKPIs(pedidosData);
         pintarPedidos(historialData, 'lista-historial-cards', 'No hay pedidos en el historial');
+        if (diaAbierto) renderDia(diaAbierto);
+        if (document.getElementById('sec-calendario').style.display !== 'none') dibujarCalendario();
       }).withFailureHandler(function(err) {
         var detalle = err && err.message ? err.message : String(err || 'Error desconocido');
         console.error('Error al cargar Historial:', detalle);
@@ -557,6 +604,7 @@
     function editarPedido(id) {
       let p = buscarPedido(id);
       if (!p) return;
+      cerrarDia();
       document.getElementById('pedido-id').value = p.id;
       document.getElementById('cliente').value = p.cliente;
       document.getElementById('telefono').value = p.telefono || '';
@@ -665,17 +713,28 @@
         cont.innerHTML += `<div class="cal-cell other"><strong>${prevDias - i}</strong></div>`;
       }
 
-      let pedidosValidos = pedidosData || [];
+      const vistosCal = {};
+      let pedidosValidos = (pedidosData || []).concat(historialData || []).filter(function(p) {
+        const id = String((p && p.id) || '');
+        if (!id || vistosCal[id] || !p.fechaEntrega) return false;
+        vistosCal[id] = true;
+        return true;
+      });
       for (let d = 1; d <= total; d++) {
         let fStr = `${y}-${("0"+(m+1)).slice(-2)}-${("0"+d).slice(-2)}`;
         let isHoy = (fStr === hoy) ? 'today' : '';
         let delDia = pedidosValidos.filter(x => x.fechaEntrega === fStr);
         let evs = '';
-        delDia.forEach(x => {
-          let urg = (x.prioridad === 'Alta' && x.estado !== 'Entregado') ? 'urg' : '';
-          evs += `<div class="cal-event ${urg}" onclick="editarPedido('${esc(x.id)}')" title="${esc(x.cliente)}">${esc(x.cliente)}</div>`;
+        const maxVis = 3;
+        delDia.slice(0, maxVis).forEach(x => {
+          let urg = (x.prioridad === 'Alta' && x.estado !== 'Entregado' && x.estado !== 'Cancelado') ? 'urg' : '';
+          evs += `<div class="cal-event ${urg}" onclick="event.stopPropagation(); editarPedido('${esc(x.id)}')" title="${esc(x.cliente)} — ${esc(x.producto || '')}">${esc(x.cliente)}</div>`;
         });
-        cont.innerHTML += `<div class="cal-cell ${isHoy}"><strong>${d}</strong>${evs}</div>`;
+        if (delDia.length > maxVis) {
+          evs += `<div class="cal-more">+${delDia.length - maxVis} más</div>`;
+        }
+        let count = delDia.length ? `<span class="cal-count">${delDia.length}</span>` : '';
+        cont.innerHTML += `<div class="cal-cell ${isHoy}" onclick="abrirDia('${fStr}')"><div class="cal-cell-head"><strong>${d}</strong>${count}</div>${evs}</div>`;
       }
 
       let celdas = inicio + total;
@@ -683,6 +742,71 @@
       for (let i = 1; i <= resto; i++) {
         cont.innerHTML += `<div class="cal-cell other"><strong>${i}</strong></div>`;
       }
+    }
+
+    function pedidosDelDia(fechaStr) {
+      const vistos = {};
+      return (pedidosData || []).concat(historialData || []).filter(function(p) {
+        const id = String((p && p.id) || '');
+        if (!id || vistos[id]) return false;
+        if (String(p.fechaEntrega || '') !== fechaStr) return false;
+        vistos[id] = true;
+        return true;
+      });
+    }
+
+    function formatearFechaLarga(fechaStr) {
+      const partes = String(fechaStr || '').split('-');
+      if (partes.length !== 3) return fechaStr || 'Día';
+      const d = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+      if (isNaN(d.getTime())) return fechaStr;
+      const txt = d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      return txt.charAt(0).toUpperCase() + txt.slice(1);
+    }
+
+    function abrirDia(fechaStr) {
+      diaAbierto = fechaStr;
+      renderDia(fechaStr);
+      document.getElementById('dia-overlay').classList.add('show');
+    }
+
+    function cerrarDia() {
+      diaAbierto = null;
+      const overlay = document.getElementById('dia-overlay');
+      if (overlay) overlay.classList.remove('show');
+    }
+
+    function cerrarDiaOverlay(e) {
+      if (e.target && e.target.id === 'dia-overlay') cerrarDia();
+    }
+
+    function renderDia(fechaStr) {
+      const lista = pedidosDelDia(fechaStr);
+      document.getElementById('dia-titulo').textContent = formatearFechaLarga(fechaStr);
+
+      const total = lista.length;
+      const activos = lista.filter(p => p.estado === 'Pendiente' || p.estado === 'En Proceso' || p.estado === 'Completado').length;
+      const entregados = lista.filter(p => p.estado === 'Entregado').length;
+      const cancelados = lista.filter(p => p.estado === 'Cancelado').length;
+      const monto = lista.reduce((acc, p) => acc + (p.estado !== 'Cancelado' ? montoTotal(p) : 0), 0);
+
+      document.getElementById('dia-sub').textContent = total === 1
+        ? '1 pedido registrado para este día'
+        : total + ' pedidos registrados para este día';
+
+      const chips = [];
+      chips.push(`<span class="dia-chip">Total: ${total}</span>`);
+      if (activos) chips.push(`<span class="dia-chip">Activos: ${activos}</span>`);
+      if (entregados) chips.push(`<span class="dia-chip">Entregados: ${entregados}</span>`);
+      if (cancelados) chips.push(`<span class="dia-chip">Cancelados: ${cancelados}</span>`);
+      chips.push(`<span class="dia-chip">Monto: $${monto.toLocaleString('es-CL')}</span>`);
+      document.getElementById('dia-resumen').innerHTML = chips.join('');
+
+      if (!lista.length) {
+        document.getElementById('dia-lista').innerHTML = '<div class="dia-vacio">No hay pedidos registrados para este día.</div>';
+        return;
+      }
+      pintarPedidos(lista, 'dia-lista', 'No hay pedidos registrados para este día.');
     }
 
     function configDefectoUI() {
