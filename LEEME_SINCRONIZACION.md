@@ -60,8 +60,8 @@ con la cuenta que administra el proyecto.
 
 - ID: `AKfycbyLQYdCNmDFone5G2vDllxgXip6LGihvp8LyOUlKEX9ym1RzYYPziMTQOo2eL2ketrClg`
 - URL: https://script.google.com/macros/s/AKfycbyLQYdCNmDFone5G2vDllxgXip6LGihvp8LyOUlKEX9ym1RzYYPziMTQOo2eL2ketrClg/exec
-- Versión publicada: **84** (estado Completado listo-para-entregar + aviso WhatsApp)
-- Versión anterior: **83** (Configuración + OpenWA + etiquetas de estados)
+- Versión publicada: **86** (agenda con detalle desplegable por día)
+- Versión anterior: **84** (estado Completado listo-para-entregar + aviso WhatsApp)
 - Respaldo previo a la sincronización: **82**
 
 ### Volver a una versión anterior
