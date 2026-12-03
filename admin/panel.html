@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Pedidos — Administración</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --line: #dbe3ec;
+      --line-strong: #c3ceda;
+      --text: #182230;
+      --muted: #5d6b82;
+      --accent: #1f6feb;
+      --accent-soft: #e8f1ff;
+      --ok: #1a7f46;
+      --ok-bg: #e8f5ee;
+      --warn: #9a6700;
+      --warn-bg: #fff5d6;
+      --err: #b42318;
+      --err-bg: #fdecea;
+      --gray-bg: #eef2f6;
+      --shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.04);
+      --radius: 12px;
+    }
+    html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #eef3f8 0%, var(--bg) 180px);
+      line-height: 1.45;
+      text-rendering: optimizeLegibility;
+    }
+    button, input, select, textarea { font: inherit; }
+    .wrap { max-width: 1400px; margin: 0 auto; padding: 24px; }
+    .topbar {
+      display: flex; gap: 16px; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 2.6vw, 2rem);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 6px 0 0;
+      color: var(--muted);
+      max-width: 70ch;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--line); color: var(--muted); font-size: 0.875rem;
+      box-shadow: var(--shadow); white-space: nowrap;
+    }
+    .pill strong { color: var(--text); font-weight: 600; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .acciones {
+      display: flex; flex-wrap: wrap; gap: 10px; padding: 16px;
+      border-bottom: 1px solid var(--line); align-items: center;
+    }
+    .spacer { flex: 1; }
+    .btn {
+      appearance: none; border: 1px solid var(--line-strong); background: #fff; color: var(--text);
+      padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.875rem;
+      transition: background .15s, border-color .15s, transform .02s;
+    }
+    .btn:hover { background: #f7f9fc; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: #185ec7; }
+    .btn-danger { color: var(--err); border-color: #efc2bd; background: #fff; }
+    .btn-danger:hover { background: var(--err-bg); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8125rem; border-radius: 7px; }
+    .tabla-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 980px; }
+    th, td { padding: 12px 14px; text-align: left; vertical-align: top; }
+    th {
+      font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line);
+      font-weight: 600; white-space: nowrap;
+    }
+    td { border-bottom: 1px solid #edf1f5; font-size: 0.9375rem; }
+    tr:last-child td { border-bottom: 0; }
+    .negocio { font-weight: 600; color: var(--text); }
+    .id { color: var(--muted); font-size: 0.8125rem; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .muted { color: var(--muted); font-size: 0.875rem; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+    }
+    .b-ok { color: var(--ok); background: var(--ok-bg); }
+    .b-warn { color: var(--warn); background: var(--warn-bg); }
+    .b-err { color: var(--err); background: var(--err-bg); }
+    .b-gray { color: #475467; background: var(--gray-bg); }
+    .acciones-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vacio { padding: 48px 24px; text-align: center; color: var(--muted); }
+    .vacio strong { display: block; color: var(--text); font-size: 1rem; margin-bottom: 4px; }
+
+    .log-panel { margin-top: 18px; }
+    .log-cab {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+    }
+    .log-cab h2 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+    .log {
+      margin: 0; padding: 14px 16px; height: 220px; overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.8125rem; line-height: 1.55; background: #fbfcfd; color: #243447;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .log .t { color: #7b8798; }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,.35);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal-bg.abierto { display: flex; }
+    .modal {
+      width: 100%; max-width: 640px; background: #fff; border-radius: 14px;
+      border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.18);
+    }
+    .modal-h {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; border-bottom: 1px solid var(--line);
+    }
+    .modal-h h2 { margin: 0; font-size: 1.1rem; }
+    .modal-b { padding: 20px; }
+    .modal-f {
+      display: flex; justify-content: flex-end; gap: 10px;
+      padding: 14px 20px; border-top: 1px solid var(--line); background: #fafbfd;
+      border-radius: 0 0 14px 14px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .campo { display: flex; flex-direction: column; gap: 5px; }
+    .campo.full { grid-column: 1 / -1; }
+    label { font-size: 0.8125rem; font-weight: 600; color: #334155; }
+    input[type="text"], input[type="url"], select, textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--line-strong);
+      border-radius: 8px; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid #cfe0ff; border-color: var(--accent);
+    }
+    textarea { min-height: 72px; resize: vertical; }
+    .ayuda { font-size: 0.75rem; color: var(--muted); }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; padding: 12px 16px; border-radius: 10px;
+      color: #fff; background: #243447; box-shadow: var(--shadow); font-size: 0.875rem;
+      opacity: 0; transform: translateY(8px); transition: .2s; z-index: 60; max-width: 420px;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.err { background: var(--err); }
+    .toast.ok { background: var(--ok); }
+
+    @media (max-width: 760px) {
+      .wrap { padding: 14px; }
+      .topbar { flex-direction: column; }
+      .grid { grid-template-columns: 1fr; }
+      .campo.full { grid-column: auto; }
+      .log { height: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Control de Pedidos — Administración</h1>
+        <p class="sub">Registro de clientes, revisión de versiones y actualización masiva. Las operaciones se ejecutan en tu PC con tu sesión de <code>clasp</code>.</p>
+      </div>
+      <div class="pill">Plantilla: <strong id="huella">—</strong></div>
+    </div>
+
+    <div class="panel">
+      <div class="acciones">
+        <button class="btn" id="btn-estado">Revisar estado</button>
+        <button class="btn btn-primary" id="btn-actualizar">Actualizar desactualizados</button>
+        <button class="btn" id="btn-actualizar-todos">Actualizar todos</button>
+        <div class="spacer"></div>
+        <button class="btn" id="btn-agregar">Agregar cliente</button>
+      </div>
+      <div class="tabla-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Contacto</th>
+              <th>Estado</th>
+              <th>Versión</th>
+              <th>Última act.</th>
+              <th>Código</th>
+              <th>Resultado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div id="vacio" class="vacio" style="display:none">
+          <strong>No hay clientes registrados</strong>
+          Agrega el primer negocio con el botón “Agregar cliente”.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel log-panel">
+      <div class="log-cab">
+        <h2>Registro de operaciones</h2>
+        <button class="btn btn-sm" id="btn-limpiar-log">Limpiar</button>
+      </div>
+      <pre class="log" id="log"></pre>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+      <div class="modal-h">
+        <h2 id="modal-titulo">Agregar cliente</h2>
+        <button class="btn btn-sm" id="modal-cerrar">Cerrar</button>
+      </div>
+      <div class="modal-b">
+        <div class="grid">
+          <div class="campo">
+            <label for="f-id">ID interno *</label>
+            <input type="text" id="f-id" placeholder="panaderia-rosa" autocomplete="off">
+            <div class="ayuda">Sin espacios; se usa en comandos y carpetas.</div>
+          </div>
+          <div class="campo">
+            <label for="f-negocio">Nombre del negocio *</label>
+            <input type="text" id="f-negocio" placeholder="Panadería La Rosa">
+          </div>
+          <div class="campo">
+            <label for="f-contacto">Contacto</label>
+            <input type="text" id="f-contacto" placeholder="Nombre, correo o teléfono">
+          </div>
+          <div class="campo">
+            <label for="f-estado">Estado</label>
+            <select id="f-estado">
+              <option value="activo">activo</option>
+              <option value="pruebas">pruebas</option>
+              <option value="suspendido">suspendido</option>
+              <option value="baja">baja</option>
+            </select>
+          </div>
+          <div class="campo full">
+            <label for="f-hoja">ID de la hoja</label>
+            <input type="text" id="f-hoja" placeholder="1AbC...">
+          </div>
+          <div class="campo full">
+            <label for="f-script">ID del script *</label>
+            <input type="text" id="f-script" placeholder="1XyZ...">
+          </div>
+          <div class="campo full">
+            <label for="f-deployment">ID del deployment *</label>
+            <input type="text" id="f-deployment" placeholder="AKfycb...">
+          </div>
+          <div class="campo full">
+            <label for="f-notas">Notas</label>
+            <textarea id="f-notas" placeholder="Observaciones internas"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-f">
+        <button class="btn" id="modal-cancelar">Cancelar</button>
+        <button class="btn btn-primary" id="modal-guardar">Guardar cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const estadoUI = {
+      clientes: [],
+      huella: '—',
+      resultados: {}, // id -> ultimo resultado estado
+      ocupado: false,
+      editandoId: null,
+    };
+
+    const $ = id => document.getElementById(id);
+    const tbody = $('tbody');
+    const logEl = $('log');
+
+    function toast(msg, tipo) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = 'toast visible ' + (tipo || '');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => t.className = 'toast', 3200);
+    }
+
+    function hora() {
+      const d = new Date();
+      return d.toLocaleTimeString('es-CL', { hour12: false });
+    }
+
+    function log(msg) {
+      const linea = document.createElement('div');
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = '[' + hora() + '] ';
+      linea.appendChild(t);
+      linea.appendChild(document.createTextNode(msg));
+      logEl.appendChild(linea);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function badge(texto, clase) {
+      return '<span class="badge ' + clase + '">' + esc(texto) + '</span>';
+    }
+
+    function badgeEstado(estado) {
+      const e = String(estado || 'activo').toLowerCase();
+      if (e === 'activo') return badge('activo', 'b-ok');
+      if (e === 'pruebas') return badge('pruebas', 'b-gray');
+      if (e === 'suspendido') return badge('suspendido', 'b-warn');
+      if (e === 'baja') return badge('baja', 'b-err');
+      return badge(e, 'b-gray');
+    }
+
+    function badgeResultado(r) {
+      if (!r) return '<span class="muted">—</span>';
+      if (r.resultado === 'al dia') return badge('Al día', 'b-ok');
+      if (r.resultado === 'desactualizado') return badge('Desactualizado', 'b-warn');
+      if (r.resultado === 'error') return badge('Error', 'b-err');
+      if (r.resultado === 'omitido') return badge('Omitido', 'b-gray');
+      return badge(r.resultado, 'b-gray');
+    }
+
+    function badgeCodigo(c, r) {
+      if (!r) {
+        if (c.huella && c.huella === estadoUI.huella) return badge('igual', 'b-ok');
+        if (c.huella) return badge('distinto', 'b-warn');
+        return '<span class="muted">—</span>';
+      }
+      if (r.codigo === 'igual') return badge('igual', 'b-ok');
+      if (r.codigo === 'distinto') return badge('distinto', 'b-warn');
+      return '<span class="muted">—</span>';
+    }
+
+    function render() {
+      $('huella').textContent = estadoUI.huella || '—';
+      const clientes = estadoUI.clientes || [];
+      $('vacio').style.display = clientes.length ? 'none' : 'block';
+      tbody.innerHTML = clientes.map(c => {
+        const r = estadoUI.resultados[c.id];
+        const version = c.ultimaVersion != null ? 'v' + c.ultimaVersion : '—';
+        const deploy = r && r.deploy ? '@' + r.deploy : '';
+        const versionTxt = deploy ? version + ' <span class="muted">' + esc(deploy) + '</span>' : version;
+        const fecha = c.ultimaActualizacion || '—';
+        const resultadoTxt = r ? esc(r.detalle || r.resultado) : '<span class="muted">Sin revisar</span>';
+        const hojaUrl = c.hojaId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(c.hojaId) + '/edit' : '';
+        const scriptUrl = c.scriptId ? 'https://script.google.com/d/' + encodeURIComponent(c.scriptId) + '/edit' : '';
+        return '<tr>' +
+          '<td><div class="negocio">' + esc(c.negocio || c.id) + '</div><div class="id">' + esc(c.id) + '</div></td>' +
+          '<td>' + (c.contacto ? esc(c.contacto) : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + badgeEstado(c.estado) + '</td>' +
+          '<td>' + versionTxt + '</td>' +
+          '<td class="muted">' + esc(fecha) + '</td>' +
+          '<td>' + badgeCodigo(c, r) + '</td>' +
+          '<td>' + badgeResultado(r) + '<div class="muted" style="margin-top:4px;font-size:0.75rem">' + resultadoTxt + '</div></td>' +
+          '<td><div class="acciones-fila">' +
+            '<button class="btn btn-sm" data-accion="estado" data-id="' + esc(c.id) + '">Revisar</button>' +
+            '<button class="btn btn-sm" data-accion="actualizar" data-id="' + esc(c.id) + '">Actualizar</button>' +
+            '<button class="btn btn-sm" data-accion="revertir" data-id="' + esc(c.id) + '">Revertir</button>' +
+            '<button class="btn btn-sm" data-accion="editar" data-id="' + esc(c.id) + '">Editar</button>' +
+            (hojaUrl ? '<a class="btn btn-sm" href="' + hojaUrl + '" target="_blank" rel="noopener">Hoja</a>' : '') +
+            (scriptUrl ? '<a class="btn btn-sm" href="' + scriptUrl + '" target="_blank" rel="noopener">Script</a>' : '') +
+            '<button class="btn btn-sm btn-danger" data-accion="quitar" data-id="' + esc(c.id) + '">Quitar</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('');
+
+      const des = !!estadoUI.ocupado;
+      ['btn-estado', 'btn-actualizar', 'btn-actualizar-todos', 'btn-agregar'].forEach(id => $(id).disabled = des);
+      tbody.querySelectorAll('button').forEach(b => b.disabled = des);
+    }
+
+    async function cargarClientes() {
+      const r = await fetch('/api/clientes');
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'No se pudo cargar');
+      estadoUI.clientes = data.clientes || [];
+      estadoUI.huella = data.huellaPlantilla || '—';
+      render();
+    }
+
+    async function consumirStream(url) {
+      estadoUI.ocupado = true;
+      render();
+      try {
+        const r = await fetch(url);
+        if (!r.ok) {
+          let err = 'Error HTTP ' + r.status;
+          try { const d = await r.json(); err = d.error || err; } catch (_) {}
+          throw new Error(err);
+        }
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let ultimoResultado = null;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx;
+          while ((idx = buffer.indexOf('\n')) >= 0) {
+            const linea = buffer.slice(0, idx).trim();
+            buffer = buffer.slice(idx + 1);
+            if (!linea) continue;
+            let obj;
+            try { obj = JSON.parse(linea); } catch (_) { log(linea); continue; }
+            if (obj.type === 'log') log(obj.msg);
+            else if (obj.type === 'result') {
+              ultimoResultado = obj;
+              if (obj.resultados) {
+                obj.resultados.forEach(r => { estadoUI.resultados[r.id] = r; });
+              }
+            } else if (obj.type === 'error') {
+              log('ERROR: ' + obj.error);
+              toast(obj.error, 'err');
+            } else if (obj.type === 'done') {
+              if (obj.ok) log('Operación terminada.');
+              else log('Operación terminada con errores.');
+            }
+          }
+        }
+        await cargarClientes();
+        return ultimoResultado;
+      } finally {
+        estadoUI.ocupado = false;
+        render();
+      }
+    }
+
+    function abrirModal(cliente) {
+      estadoUI.editandoId = cliente ? cliente.id : null;
+      $('modal-titulo').textContent = cliente ? 'Editar cliente' : 'Agregar cliente';
+      $('f-id').value = cliente ? cliente.id : '';
+      $('f-id').disabled = !!cliente;
+      $('f-negocio').value = cliente ? cliente.negocio || '' : '';
+      $('f-contacto').value = cliente ? cliente.contacto || '' : '';
+      $('f-estado').value = cliente ? cliente.estado || 'activo' : 'activo';
+      $('f-hoja').value = cliente ? cliente.hojaId || '' : '';
+      $('f-script').value = cliente ? cliente.scriptId || '' : '';
+      $('f-deployment').value = cliente ? cliente.deploymentId || '' : '';
+      $('f-notas').value = cliente ? cliente.notas || '' : '';
+      $('modal-bg').classList.add('abierto');
+    }
+
+    function cerrarModal() { $('modal-bg').classList.remove('abierto'); }
+
+    async function guardarCliente() {
+      const body = {
+        id: $('f-id').value.trim(),
+        negocio: $('f-negocio').value.trim(),
+        contacto: $('f-contacto').value.trim(),
+        estado: $('f-estado').value,
+        hojaId: $('f-hoja').value.trim(),
+        scriptId: $('f-script').value.trim(),
+        deploymentId: $('f-deployment').value.trim(),
+        notas: $('f-notas').value.trim(),
+      };
+      try {
+        let r;
+        if (estadoUI.editandoId) {
+          r = await fetch('/api/clientes/' + encodeURIComponent(estadoUI.editandoId), {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+          });
+        } else {
+          r = await fetch('/api/clientes', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+          });
+        }
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'No se pudo guardar');
+        estadoUI.clientes = data.clientes || estadoUI.clientes;
+        estadoUI.huella = data.huellaPlantilla || estadoUI.huella;
+        cerrarModal();
+        render();
+        toast(estadoUI.editandoId ? 'Cliente actualizado.' : 'Cliente agregado.', 'ok');
+        log((estadoUI.editandoId ? 'Cliente actualizado: ' : 'Cliente agregado: ') + body.id);
+      } catch (e) {
+        toast(e.message, 'err');
+      }
+    }
+
+    async function quitarCliente(id) {
+      if (!confirm('¿Quitar "' + id + '" del registro? No se borra nada en Google.')) return;
+      try {
+        const r = await fetch('/api/clientes/' + encodeURIComponent(id), { method: 'DELETE' });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'No se pudo quitar');
+        delete estadoUI.resultados[id];
+        estadoUI.clientes = data.clientes || [];
+        estadoUI.huella = data.huellaPlantilla || estadoUI.huella;
+        render();
+        toast('Cliente quitado del registro.', 'ok');
+        log('Cliente quitado: ' + id);
+      } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function revertirCliente(id) {
+      const version = prompt('¿A qué versión quieres volver el cliente "' + id + '"?', '');
+      if (!version) return;
+      estadoUI.ocupado = true; render();
+      try {
+        const r = await fetch('/api/revertir', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, version: version.trim() })
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'No se pudo revertir');
+        estadoUI.clientes = data.clientes || estadoUI.clientes;
+        estadoUI.huella = data.huellaPlantilla || estadoUI.huella;
+        delete estadoUI.resultados[id];
+        render();
+        toast(id + ' volvió a la versión ' + data.version + '.', 'ok');
+        log(id + ': revertido a versión ' + data.version);
+      } catch (e) { toast(e.message, 'err'); log('ERROR: ' + e.message); }
+      finally { estadoUI.ocupado = false; render(); }
+    }
+
+    tbody.addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-accion]');
+      if (!btn || estadoUI.ocupado) return;
+      const id = btn.dataset.id;
+      const accion = btn.dataset.accion;
+      if (accion === 'estado') consumirStream('/api/estado?id=' + encodeURIComponent(id)).catch(err => { toast(err.message, 'err'); log('ERROR: ' + err.message); });
+      if (accion === 'actualizar') {
+        if (!confirm('¿Actualizar el cliente "' + id + '"? Se publicará la versión actual de la plantilla.')) return;
+        consumirStream('/api/actualizar?confirmar=1&id=' + encodeURIComponent(id)).catch(err => { toast(err.message, 'err'); log('ERROR: ' + err.message); });
+      }
+      if (accion === 'revertir') revertirCliente(id);
+      if (accion === 'editar') {
+        const c = estadoUI.clientes.find(x => x.id === id);
+        if (c) abrirModal(c);
+      }
+      if (accion === 'quitar') quitarCliente(id);
+    });
+
+    $('btn-estado').addEventListener('click', () => consumirStream('/api/estado').catch(err => { toast(err.message, 'err'); log('ERROR: ' + err.message); }));
+    $('btn-actualizar').addEventListener('click', () => {
+      if (!confirm('¿Actualizar todos los clientes desactualizados?')) return;
+      consumirStream('/api/actualizar?confirmar=1').catch(err => { toast(err.message, 'err'); log('ERROR: ' + err.message); });
+    });
+    $('btn-actualizar-todos').addEventListener('click', () => {
+      if (!confirm('¿Actualizar TODOS los clientes activos, incluso los que ya están al día?')) return;
+      consumirStream('/api/actualizar?confirmar=1&todos=1').catch(err => { toast(err.message, 'err'); log('ERROR: ' + err.message); });
+    });
+    $('btn-agregar').addEventListener('click', () => abrirModal(null));
+    $('modal-cerrar').addEventListener('click', cerrarModal);
+    $('modal-cancelar').addEventListener('click', cerrarModal);
+    $('modal-guardar').addEventListener('click', guardarCliente);
+    $('modal-bg').addEventListener('click', e => { if (e.target === $('modal-bg')) cerrarModal(); });
+    $('btn-limpiar-log').addEventListener('click', () => { logEl.textContent = ''; });
+
+    cargarClientes().then(() => log('Panel listo.')).catch(err => { toast(err.message, 'err'); log('ERROR: ' + err.message); });
+  </script>
+</body>
+</html>

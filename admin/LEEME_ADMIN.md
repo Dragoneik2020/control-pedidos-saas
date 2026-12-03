@@ -13,7 +13,29 @@ administradora de Google.
 
 ---
 
-## 1. Requisitos
+## 1. Panel gráfico (recomendado)
+
+La forma más fácil de administrar clientes es el panel local:
+
+```powershell
+cd "C:\Users\Dragoneik\Desktop\APP GOOGLE\admin"
+node panel-servidor.js
+```
+
+También puedes hacer doble clic en `admin\abrir-panel.cmd`.
+
+Se abre en `http://127.0.0.1:8787` (solo en tu PC). Desde ahí puedes:
+
+- Ver todos los clientes y su estado (al día / desactualizado / error).
+- Revisar versiones contra la plantilla actual.
+- Actualizar uno, todos los desactualizados o forzar a todos.
+- Agregar, editar, revertir o quitar clientes del registro.
+- Ver el registro de cada operación.
+
+El panel usa por dentro la misma `consola.js`, así que ambos comparten el mismo
+`clientes.json`.
+
+## 2. Requisitos
 
 1. **Node.js** instalado (ya lo usas).
 2. **clasp** instalado y con sesión iniciada:
@@ -32,11 +54,14 @@ administradora de Google.
 
 ---
 
-## 2. Archivos
+## 3. Archivos
 
 | Archivo | Para qué sirve |
 |---|---|
-| `admin/consola.js` | Los comandos. |
+| `admin/panel-servidor.js` | Servidor local del panel gráfico. |
+| `admin/panel.html` | Interfaz del panel gráfico. |
+| `admin/abrir-panel.cmd` | Atajo en Windows para abrir el panel. |
+| `admin/consola.js` | Comandos por línea de comandos (y motor que usa el panel). |
 | `admin/clientes.json` | Registro de clientes. Se puede editar a mano. |
 | `admin/LEEME_ADMIN.md` | Esta guía. |
 | `plantilla/Codigo.js` y `plantilla/Index.html` | Código que se publica a los clientes. |
@@ -47,7 +72,7 @@ operación y se vuelve a bajar del proyecto remoto.
 
 ---
 
-## 3. Registro de clientes (`clientes.json`)
+## 4. Registro de clientes (`clientes.json`)
 
 ```json
 {
@@ -78,7 +103,7 @@ operación y se vuelve a bajar del proyecto remoto.
 
 ---
 
-## 4. Comandos
+## 5. Comandos (línea de comandos)
 
 Todos se ejecutan desde la carpeta `admin`.
 
@@ -142,7 +167,7 @@ Solo lo saca de `clientes.json`; no borra nada en Google.
 
 ---
 
-## 5. Alta de un cliente (modelo recomendado)
+## 6. Alta de un cliente (modelo recomendado)
 
 Tú configuras y entregas la cuenta, pero el cliente queda como dueño:
 
@@ -169,7 +194,7 @@ Copia los IDs desde:
 
 ---
 
-## 6. Límites y cosas a tener en cuenta
+## 7. Límites y cosas a tener en cuenta
 
 - **No hay propagación automática**: si mejoras la plantilla, hay que correr
   `actualizar`. Para 30+ clientes eso es un comando, pero requiere que tu cuenta
@@ -187,7 +212,7 @@ Copia los IDs desde:
 
 ---
 
-## 7. Flujo de trabajo sugerido
+## 8. Flujo de trabajo sugerido
 
 1. Mejoras la app en `app-script/` y la pruebas en `local-test/`.
 2. Copias los cambios a `plantilla/` y los subes con `clasp push` en `plantilla/`.

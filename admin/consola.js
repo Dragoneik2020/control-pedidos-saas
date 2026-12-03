@@ -136,69 +136,90 @@ function agregar(opts) {
   const requeridos = ['id', 'negocio', 'script', 'deployment'];
   const faltan = requeridos.filter(k => !opts[k]);
   if (faltan.length) {
-    console.error('Faltan datos: ' + faltan.map(f => '--' + f).join(', '));
-    process.exit(1);
+    throw new Error('Faltan datos: ' + faltan.map(f => '--' + f).join(', '));
+  }
+  const id = String(opts.id || '').trim();
+  if (!/^[a-z0-9][a-z0-9._-]{1,48}$/i.test(id)) {
+    throw new Error('El id debe tener 2-49 caracteres y solo usar letras, números, punto, guion o guion bajo.');
   }
   const reg = leerRegistro();
-  if (reg.clientes.some(c => c.id === opts.id)) {
-    console.error('Ya existe un cliente con id "' + opts.id + '".');
-    process.exit(1);
+  if (reg.clientes.some(c => c.id === id)) {
+    throw new Error('Ya existe un cliente con id "' + id + '".');
   }
-  reg.clientes.push({
-    id: opts.id,
-    negocio: opts.negocio,
-    contacto: opts.contacto || '',
-    hojaId: opts.hoja || '',
-    scriptId: opts.script,
-    deploymentId: opts.deployment,
-    estado: opts.estado || 'activo',
+  const cliente = {
+    id,
+    negocio: String(opts.negocio || '').trim(),
+    contacto: String(opts.contacto || '').trim(),
+    hojaId: String(opts.hoja || '').trim(),
+    scriptId: String(opts.script || '').trim(),
+    deploymentId: String(opts.deployment || '').trim(),
+    estado: String(opts.estado || 'activo').trim() || 'activo',
     alta: new Date().toISOString().slice(0, 10),
     ultimaVersion: null,
     ultimaActualizacion: null,
     huella: null,
-    notas: opts.notas || ''
-  });
+    notas: String(opts.notas || '').trim()
+  };
+  reg.clientes.push(cliente);
   guardarRegistro(reg);
-  console.log('Cliente agregado: ' + opts.id);
+  return cliente;
 }
 
-function estado(opts) {
+function estado(opts, log) {
+  log = log || (() => {});
   const reg = leerRegistro();
   const lista = (reg.clientes || []).filter(c => !opts || !opts.id || c.id === opts.id);
   if (!lista.length) {
-    console.log(opts && opts.id ? 'No existe el cliente "' + opts.id + '".' : 'No hay clientes registrados.');
-    return;
+    const msg = opts && opts.id ? 'No existe el cliente "' + opts.id + '".' : 'No hay clientes registrados.';
+    log(msg);
+    return { huellaPlantilla: huellaPlantilla(), resultados: [], mensaje: msg };
   }
   const actual = huellaPlantilla();
-  console.log('Codigo actual de la plantilla: ' + actual + '\n');
-  console.log(pad('ID', 18) + pad('DEPLOY', 10) + pad('ULTIMA', 8) + pad('CODIGO', 9) + 'RESULTADO');
-  console.log('-'.repeat(78));
+  log('Codigo actual de la plantilla: ' + actual);
+  const resultados = [];
+
   for (const c of lista) {
     if (c.estado && c.estado !== 'activo') {
-      console.log(pad(c.id, 18) + pad('-', 10) + pad('-', 8) + pad('-', 9) + 'omitido (' + c.estado + ')');
+      const r = {
+        id: c.id, negocio: c.negocio, estado: c.estado,
+        deploy: null, ultimaRemota: null, codigo: '-', resultado: 'omitido', detalle: 'omitido (' + c.estado + ')'
+      };
+      resultados.push(r);
+      log(c.id + ': omitido (' + c.estado + ')');
       continue;
     }
     try {
+      log(c.id + ': consultando...');
       const dir = prepararCarpeta(c);
       clasp(['pull'], dir);
       verificarEstructura(dir, c);
       const deploy = versionDeployment(dir, c.deploymentId);
       const ultima = ultimaVersion(dir);
       const alDia = c.huella === actual;
-      console.log(
-        pad(c.id, 18) +
-        pad(deploy == null ? '?' : '@' + deploy, 10) +
-        pad('v' + ultima, 8) +
-        pad(alDia ? 'igual' : 'distinto', 9) +
-        (alDia ? 'al dia' : 'DESACTUALIZADO')
-      );
+      const r = {
+        id: c.id, negocio: c.negocio, estado: c.estado,
+        deploy, ultimaRemota: ultima, codigo: alDia ? 'igual' : 'distinto',
+        resultado: alDia ? 'al dia' : 'desactualizado',
+        detalle: alDia ? 'Al día' : 'Desactualizado'
+      };
+      resultados.push(r);
+      log(c.id + ': ' + (alDia ? 'al día' : 'desactualizado') + ' (deploy ' + (deploy == null ? '?' : '@' + deploy) + ', remota v' + ultima + ')');
     } catch (e) {
-      console.log(pad(c.id, 18) + pad('-', 10) + pad('-', 8) + pad('-', 9) + 'ERROR: ' + primeraLinea(e.message));
+      const detalle = primeraLinea(e.message);
+      const r = {
+        id: c.id, negocio: c.negocio, estado: c.estado,
+        deploy: null, ultimaRemota: null, codigo: '-', resultado: 'error', detalle
+      };
+      resultados.push(r);
+      log(c.id + ': ERROR - ' + detalle);
     }
   }
+  return { huellaPlantilla: actual, resultados };
 }
 
-function actualizar(opts) {
+function actualizar(opts, log) {
+  log = log || (() => {});
+  opts = opts || {};
   const reg = leerRegistro();
   const actual = huellaPlantilla();
   const activos = reg.clientes.filter(c =>
@@ -209,28 +230,30 @@ function actualizar(opts) {
   const objetivo = opts.todos ? activos : activos.filter(c => c.huella !== actual);
 
   if (!objetivo.length) {
-    console.log(activos.length
-      ? 'Todos los clientes activos ya estan al dia. Usa --todos para forzar.'
-      : 'No hay clientes que coincidan.');
-    return;
+    const msg = activos.length
+      ? 'Todos los clientes activos ya están al día. Usa --todos para forzar.'
+      : 'No hay clientes que coincidan.';
+    log(msg);
+    return { ok: 0, fallos: 0, omitidos: alDia.length, mensaje: msg, resultados: [] };
   }
   if (alDia.length && objetivo.length !== activos.length && !opts.todos) {
-    console.log('Omitidos por estar al dia: ' + alDia.map(c => c.id).join(', '));
+    log('Omitidos por estar al día: ' + alDia.map(c => c.id).join(', '));
   }
   if (!opts.confirmar) {
-    console.log('SIMULACION (agrega --confirmar para ejecutar de verdad)\n');
-    for (const c of objetivo) {
-      const ok = c.scriptId && c.deploymentId;
-      console.log('  ' + pad(c.id, 18) + (ok ? 'se actualizaria' : 'SIN scriptId/deploymentId'));
-    }
-    return;
+    log('Simulación (agrega --confirmar para ejecutar de verdad)');
+    const resultados = objetivo.map(c => ({
+      id: c.id, estado: 'simulado', detalle: (c.scriptId && c.deploymentId) ? 'Se actualizaría' : 'Falta scriptId/deploymentId'
+    }));
+    resultados.forEach(r => log('  ' + r.id + ': ' + r.detalle));
+    return { ok: 0, fallos: 0, omitidos: alDia.length, simulacion: true, resultados };
   }
 
   const descripcion = 'Actualizacion automatica ' + new Date().toISOString().slice(0, 10);
   let ok = 0, fallos = 0;
+  const resultados = [];
 
   for (const c of objetivo) {
-    process.stdout.write('-> ' + c.id + ' ... ');
+    log('-> ' + c.id + ' ...');
     try {
       if (!c.scriptId || !c.deploymentId) throw new Error('falta scriptId o deploymentId');
       const dir = prepararCarpeta(c);
@@ -257,53 +280,44 @@ function actualizar(opts) {
       c.huella = actual;
       delete c.ultimoError;
       guardarRegistro(reg);
-      console.log('OK (version ' + version + ' publicada)');
+      log('   OK: ' + c.id + ' publicada en versión ' + version);
+      resultados.push({ id: c.id, estado: 'ok', version, detalle: 'Versión ' + version + ' publicada' });
       ok++;
     } catch (e) {
       c.ultimoError = primeraLinea(e.message);
       guardarRegistro(reg);
-      console.log('FALLO: ' + c.ultimoError);
+      log('   FALLO: ' + c.id + ' - ' + c.ultimoError);
+      resultados.push({ id: c.id, estado: 'error', detalle: c.ultimoError });
       fallos++;
     }
   }
-  console.log('\nResumen: ' + ok + ' actualizados, ' + fallos + ' con error.');
+  log('Resumen: ' + ok + ' actualizados, ' + fallos + ' con error.');
+  return { ok, fallos, omitidos: alDia.length, resultados };
 }
 
 function revertir(clienteId, version) {
   const reg = leerRegistro();
   const c = reg.clientes.find(x => x.id === clienteId);
-  if (!c) {
-    console.error('No existe el cliente "' + clienteId + '".');
-    process.exit(1);
-  }
+  if (!c) throw new Error('No existe el cliente "' + clienteId + '".');
   const n = Number(version);
-  if (!n) {
-    console.error('Indica un numero de version valido.');
-    process.exit(1);
-  }
+  if (!n) throw new Error('Indica un numero de version valido.');
   const dir = prepararCarpeta(c);
   clasp(['update-deployment', c.deploymentId, '-V', String(n)], dir);
   c.ultimaVersion = n;
   c.ultimaActualizacion = new Date().toISOString().slice(0, 16).replace('T', ' ');
   c.huella = null;
   guardarRegistro(reg);
-  console.log(c.id + ' volvio a la version ' + n + '.');
+  return { id: c.id, version: n };
 }
 
 function quitar(clienteId) {
-  if (!clienteId) {
-    console.error('Indica el id del cliente a quitar del registro.');
-    process.exit(1);
-  }
+  if (!clienteId) throw new Error('Indica el id del cliente a quitar del registro.');
   const reg = leerRegistro();
   const antes = reg.clientes.length;
   reg.clientes = reg.clientes.filter(c => c.id !== clienteId);
-  if (reg.clientes.length === antes) {
-    console.error('No existe el cliente "' + clienteId + '".');
-    process.exit(1);
-  }
+  if (reg.clientes.length === antes) throw new Error('No existe el cliente "' + clienteId + '".');
   guardarRegistro(reg);
-  console.log('Cliente "' + clienteId + '" quitado del registro (no se borro nada en Google).');
+  return { id: clienteId };
 }
 
 // ---------- CLI ----------
@@ -335,29 +349,108 @@ function parseArgs(argv) {
   return opts;
 }
 
-function main() {
-  const [comando, ...resto] = process.argv.slice(2);
-  const opts = parseArgs(resto);
-  switch (comando) {
-    case 'listar': return listar();
-    case 'agregar': return agregar(opts);
-    case 'estado': return estado(opts);
-    case 'actualizar': return actualizar(opts);
-    case 'revertir': return revertir(resto[0], resto[1]);
-    case 'quitar': return quitar(resto[0]);
-    default:
-      console.log([
-        'Consola de administracion - Control de Pedidos',
-        '',
-        '  node consola.js listar',
-        '  node consola.js agregar --id <id> --negocio "<nombre>" --hoja <idHoja> --script <idScript> --deployment <idDeployment> [--contacto <dato>] [--estado <estado>]',
-        '  node consola.js estado [--id <id>]',
-        '  node consola.js actualizar [--confirmar] [--id <id>] [--todos]',
-        '  node consola.js revertir <id> <version>',
-        '  node consola.js quitar <id>',
-        ''
-      ].join('\n'));
+function imprimirEstado(res) {
+  if (!res || !res.resultados) return;
+  console.log('\n' + pad('ID', 18) + pad('DEPLOY', 10) + pad('ULTIMA', 8) + pad('CODIGO', 9) + 'RESULTADO');
+  console.log('-'.repeat(78));
+  for (const r of res.resultados) {
+    console.log(
+      pad(r.id, 18) +
+      pad(r.deploy == null ? '-' : '@' + r.deploy, 10) +
+      pad(r.ultimaRemota == null ? '-' : 'v' + r.ultimaRemota, 8) +
+      pad(r.codigo || '-', 9) +
+      (r.detalle || r.resultado)
+    );
   }
 }
 
-main();
+function emitirJsonl(obj) {
+  process.stdout.write(JSON.stringify(obj) + '\n');
+}
+
+function main() {
+  const [comando, ...resto] = process.argv.slice(2);
+  const opts = parseArgs(resto);
+  const jsonl = !!opts.jsonl;
+  const log = jsonl ? (msg => emitirJsonl({ type: 'log', msg: String(msg) })) : (msg => console.log(msg));
+  try {
+    switch (comando) {
+      case 'listar': {
+        if (jsonl) return emitirJsonl({ type: 'result', clientes: leerRegistro().clientes, huellaPlantilla: huellaPlantilla() });
+        return listar();
+      }
+      case 'agregar': {
+        const c = agregar(opts);
+        if (jsonl) return emitirJsonl({ type: 'result', ok: true, cliente: c });
+        console.log('Cliente agregado: ' + c.id);
+        return;
+      }
+      case 'estado': {
+        const res = estado(opts, log);
+        if (jsonl) return emitirJsonl({ type: 'result', ok: true, ...res });
+        imprimirEstado(res);
+        return;
+      }
+      case 'actualizar': {
+        const res = actualizar(opts, log);
+        if (jsonl) return emitirJsonl({ type: 'result', ok: true, ...res });
+        return;
+      }
+      case 'revertir': {
+        const r = revertir(resto.filter(a => !a.startsWith('--'))[0], resto.filter(a => !a.startsWith('--'))[1]);
+        if (jsonl) return emitirJsonl({ type: 'result', ok: true, ...r });
+        console.log(r.id + ' volvio a la version ' + r.version + '.');
+        return;
+      }
+      case 'quitar': {
+        const r = quitar(resto.filter(a => !a.startsWith('--'))[0]);
+        if (jsonl) return emitirJsonl({ type: 'result', ok: true, ...r });
+        console.log('Cliente "' + r.id + '" quitado del registro (no se borro nada en Google).');
+        return;
+      }
+      default:
+        console.log([
+          'Consola de administracion - Control de Pedidos',
+          '',
+          '  node consola.js listar',
+          '  node consola.js agregar --id <id> --negocio "<nombre>" --hoja <idHoja> --script <idScript> --deployment <idDeployment> [--contacto <dato>] [--estado <estado>]',
+          '  node consola.js estado [--id <id>]',
+          '  node consola.js actualizar [--confirmar] [--id <id>] [--todos]',
+          '  node consola.js revertir <id> <version>',
+          '  node consola.js quitar <id>',
+          '',
+          'Panel grafico:',
+          '  node panel-servidor.js',
+          ''
+        ].join('\n'));
+    }
+  } catch (e) {
+    if (jsonl) {
+      emitirJsonl({ type: 'error', error: e.message || String(e) });
+      process.exit(1);
+    }
+    console.error('Error: ' + (e.message || e));
+    process.exit(1);
+  }
+}
+
+module.exports = {
+  leerRegistro,
+  guardarRegistro,
+  huellaPlantilla,
+  prepararCarpeta,
+  verificarEstructura,
+  ultimaVersion,
+  versionDeployment,
+  agregar,
+  estado,
+  actualizar,
+  revertir,
+  quitar,
+  ARCHIVOS,
+  PLANTILLA,
+  REGISTRO,
+  TRABAJO,
+};
+
+if (require.main === module) main();
