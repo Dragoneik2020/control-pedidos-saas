@@ -56,8 +56,21 @@ python local-test/servidor.py
 Tener activada la **Apps Script API** en https://script.google.com/home/usersettings
 con la cuenta que administra el proyecto.
 
+## Deployment de producción
+
+- ID: `AKfycbyLQYdCNmDFone5G2vDllxgXip6LGihvp8LyOUlKEX9ym1RzYYPziMTQOo2eL2ketrClg`
+- URL: https://script.google.com/macros/s/AKfycbyLQYdCNmDFone5G2vDllxgXip6LGihvp8LyOUlKEX9ym1RzYYPziMTQOo2eL2ketrClg/exec
+- Versión publicada: **83** (Configuración + OpenWA + etiquetas de estados)
+- Respaldo anterior: **82** (estado que estaba en Google antes de sincronizar)
+
+### Volver a una versión anterior
+
+```powershell
+clasp update-deployment AKfycbyLQYdCNmDFone5G2vDllxgXip6LGihvp8LyOUlKEX9ym1RzYYPziMTQOo2eL2ketrClg -V 81
+```
+
 ## Aviso
 
-El deployment `@HEAD` sirve siempre el último código: un `clasp push` cambia la app
-publicada de inmediato. Para probar sin afectar a los usuarios, crear una versión y
-actualizar un deployment versionado.
+El deployment `@HEAD` sirve siempre el último código: un `clasp push` cambia esa
+publicación de inmediato. El deployment de producción está fijado a una versión, así
+que solo cambia cuando se actualiza con `update-deployment`.
