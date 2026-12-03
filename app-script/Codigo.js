@@ -40,34 +40,134 @@ function montoTotal(pedido) {
   return (Number(pedido.monto) || 0) * (Number(pedido.cantidad) || 1);
 }
 
-function mensajePedido(pedido, motivo) {
-  var total = montoTotal(pedido).toLocaleString('es-CL');
-  var entrega = pedido.fechaEntrega || 'a confirmar';
-  var encabezado = 'Hola ' + (pedido.cliente || '') + ' 👋\n';
-  var detalle = 'Pedido ' + pedido.id + ': ' + (pedido.producto || '') + ' x' + (pedido.cantidad || 1) +
-                '\nTotal: $' + total + '\nEntrega: ' + entrega + '\n';
+function configPorDefecto() {
+  return {
+    estados: {
+      'Pendiente': { label: 'Pendiente' },
+      'En Proceso': { label: 'En Proceso' },
+      'Entregado': { label: 'Entregado' },
+      'Cancelado': { label: 'Cancelado' }
+    },
+    mensajes: {
+      'nuevo': 'Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!',
+      'En Proceso': 'Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.',
+      'Entregado': 'Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!',
+      'Cancelado': 'Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.'
+    },
+    openwa: {
+      baseUrl: 'http://panel-openwa-7e9e2b-45-239-216-170.sslip.io',
+      session: 'pedidos',
+      apiKey: ''
+    }
+  };
+}
 
-  if (motivo === 'nuevo') {
-    return encabezado + '✅ Recibimos tu pedido.\n' + detalle + 'Te avisaremos cuando esté listo. ¡Gracias!';
+function obtenerConfigApp() {
+  var def = configPorDefecto();
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var raw = props.getProperty('APP_CONFIG');
+    if (raw) {
+      var guardada = JSON.parse(raw);
+      if (guardada.estados) {
+        Object.keys(def.estados).forEach(function(k) {
+          if (guardada.estados[k] && guardada.estados[k].label) def.estados[k].label = String(guardada.estados[k].label);
+        });
+      }
+      if (guardada.mensajes) {
+        Object.keys(def.mensajes).forEach(function(k) {
+          if (typeof guardada.mensajes[k] === 'string' && guardada.mensajes[k].trim()) def.mensajes[k] = guardada.mensajes[k];
+        });
+      }
+      if (guardada.openwa) {
+        if (guardada.openwa.baseUrl) def.openwa.baseUrl = String(guardada.openwa.baseUrl);
+        if (guardada.openwa.session) def.openwa.session = String(guardada.openwa.session);
+        if (typeof guardada.openwa.apiKey === 'string') def.openwa.apiKey = guardada.openwa.apiKey;
+      }
+    }
+    // Compatibilidad con propiedades antiguas
+    var oldBase = props.getProperty('OPENWA_BASE_URL') || props.getProperty('OPENWA_URL');
+    var oldSession = props.getProperty('OPENWA_SESSION');
+    var oldKey = props.getProperty('OPENWA_API_KEY');
+    if (!def.openwa.baseUrl && oldBase) def.openwa.baseUrl = oldBase;
+    if ((!def.openwa.session || def.openwa.session === 'pedidos') && oldSession) def.openwa.session = oldSession;
+    if (!def.openwa.apiKey && oldKey) def.openwa.apiKey = oldKey;
+  } catch (e) {
+    Logger.log('Error leyendo APP_CONFIG: ' + e.message);
   }
-  if (motivo === 'En Proceso') {
-    return encabezado + '🔵 Tu pedido está en preparación.\n' + detalle + 'Te avisaremos cuando esté entregado.';
+  return def;
+}
+
+function obtenerConfiguracion() {
+  var cfg = obtenerConfigApp();
+  return {
+    estados: cfg.estados,
+    mensajes: cfg.mensajes,
+    openwa: {
+      baseUrl: cfg.openwa.baseUrl,
+      session: cfg.openwa.session,
+      apiKeySet: !!cfg.openwa.apiKey,
+      apiKeyMask: cfg.openwa.apiKey ? ('••••' + String(cfg.openwa.apiKey).slice(-4)) : ''
+    }
+  };
+}
+
+function guardarConfiguracion(cfg) {
+  try {
+    var actual = obtenerConfigApp();
+    var def = configPorDefecto();
+
+    if (cfg && cfg.estados) {
+      Object.keys(def.estados).forEach(function(k) {
+        if (cfg.estados[k] && typeof cfg.estados[k].label === 'string' && cfg.estados[k].label.trim()) {
+          actual.estados[k].label = cfg.estados[k].label.trim();
+        }
+      });
+    }
+    if (cfg && cfg.mensajes) {
+      Object.keys(def.mensajes).forEach(function(k) {
+        if (typeof cfg.mensajes[k] === 'string' && cfg.mensajes[k].trim()) {
+          actual.mensajes[k] = cfg.mensajes[k];
+        }
+      });
+    }
+    if (cfg && cfg.openwa) {
+      if (typeof cfg.openwa.baseUrl === 'string') actual.openwa.baseUrl = cfg.openwa.baseUrl.trim();
+      if (typeof cfg.openwa.session === 'string') actual.openwa.session = cfg.openwa.session.trim();
+      if (typeof cfg.openwa.apiKey === 'string' && cfg.openwa.apiKey.trim()) {
+        actual.openwa.apiKey = cfg.openwa.apiKey.trim();
+      }
+    }
+
+    PropertiesService.getScriptProperties().setProperty('APP_CONFIG', JSON.stringify(actual));
+    return { ok: true, mensaje: 'Configuración guardada', config: obtenerConfiguracion() };
+  } catch (e) {
+    return { ok: false, mensaje: 'Error al guardar configuración: ' + e.message };
   }
-  if (motivo === 'Entregado') {
-    return encabezado + '🟢 Tu pedido fue entregado.\n' + detalle + '¡Gracias por confiar en nosotros!';
-  }
-  if (motivo === 'Cancelado') {
-    return encabezado + '🔴 Tu pedido fue cancelado.\n' + detalle + 'Si crees que es un error, escríbenos.';
-  }
-  return encabezado + detalle;
+}
+
+function aplicarPlantilla(texto, pedido) {
+  var mapa = {
+    '{cliente}': String(pedido.cliente || ''),
+    '{id}': String(pedido.id || ''),
+    '{producto}': String(pedido.producto || ''),
+    '{cantidad}': String(pedido.cantidad || 1),
+    '{total}': montoTotal(pedido).toLocaleString('es-CL'),
+    '{entrega}': String(pedido.fechaEntrega || 'a confirmar')
+  };
+  var out = String(texto || '');
+  Object.keys(mapa).forEach(function(k) { out = out.split(k).join(mapa[k]); });
+  return out;
+}
+
+function mensajePedido(pedido, motivo) {
+  var cfg = obtenerConfigApp();
+  var plantilla = cfg.mensajes[motivo];
+  if (plantilla) return aplicarPlantilla(plantilla, pedido);
+  return aplicarPlantilla(configPorDefecto().mensajes[motivo] || 'Pedido {id}: {producto}', pedido);
 }
 
 function resolverSesionOpenWA(base, apiKey, session) {
-  var props = PropertiesService.getScriptProperties();
-  if (!base) base = (props.getProperty('OPENWA_BASE_URL') || '').replace(/\/$/, '');
-  if (!apiKey) apiKey = props.getProperty('OPENWA_API_KEY') || '';
-  if (!session) session = props.getProperty('OPENWA_SESSION') || '';
-
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(session)) return session;
 
   var cache = CacheService.getScriptCache();
@@ -78,7 +178,7 @@ function resolverSesionOpenWA(base, apiKey, session) {
   try {
     var opciones = {
       method: 'get',
-      headers: { 'X-API-Key': String(apiKey || '') },
+      headers: { 'X-API-Key': apiKey },
       muteHttpExceptions: true
     };
     var respuesta = UrlFetchApp.fetch(base + '/api/sessions', opciones);
@@ -98,11 +198,12 @@ function resolverSesionOpenWA(base, apiKey, session) {
 
 function enviarWhatsApp(telefono, texto) {
   try {
-    var props = PropertiesService.getScriptProperties();
-    var base = (props.getProperty('OPENWA_BASE_URL') || '').replace(/\/$/, '');
-    var session = props.getProperty('OPENWA_SESSION') || '';
-    var apiKey = props.getProperty('OPENWA_API_KEY') || '';
-    if (!base || !session || !apiKey || !telefono || !texto) return false;
+    var cfg = obtenerConfigApp();
+    var base = String(cfg.openwa.baseUrl || '').replace(/\/$/, '');
+    var session = String(cfg.openwa.session || 'pedidos');
+    var apiKey = String(cfg.openwa.apiKey || '');
+    if (!apiKey) { Logger.log('OpenWA: falta API Key en configuración'); return false; }
+    if (!base || !session || !telefono || !texto) return false;
 
     var numero = String(telefono).replace(/[^0-9]/g, '');
     if (!numero) return false;
@@ -113,7 +214,7 @@ function enviarWhatsApp(telefono, texto) {
     var opciones = {
       method: 'post',
       contentType: 'application/json',
-      headers: { 'X-API-Key': String(apiKey || '') },
+      headers: { 'X-API-Key': apiKey },
       payload: JSON.stringify({ chatId: numero + '@c.us', text: texto }),
       muteHttpExceptions: true
     };

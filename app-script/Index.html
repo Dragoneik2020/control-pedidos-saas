@@ -91,7 +91,10 @@
         <h1>Control de Pedidos</h1>
         <p>Panel & Agenda</p>
       </div>
-      <button class="btn-sync" onclick="sincronizar()"><i class="fa-brands fa-google"></i> Sync</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-sync" onclick="verSeccion('config')" title="Configuración"><i class="fa-solid fa-gear"></i></button>
+        <button class="btn-sync" onclick="sincronizar()"><i class="fa-brands fa-google"></i> Sync</button>
+      </div>
     </div>
 
     <!-- KPIs -->
@@ -108,8 +111,8 @@
         <input type="text" class="glass-input" id="buscador" placeholder="🔍 Buscar activos..." onkeyup="filtrar()" style="flex:2;">
         <select class="glass-select" id="filtro-estado" onchange="filtrar()" style="flex:1;">
           <option value="">Todos</option>
-          <option value="Pendiente">Pendiente</option>
-          <option value="En Proceso">En Proceso</option>
+          <option value="Pendiente" id="opt-filtro-pendiente">Pendiente</option>
+          <option value="En Proceso" id="opt-filtro-proceso">En Proceso</option>
         </select>
       </div>
       <div id="lista-cards">
@@ -123,8 +126,8 @@
         <input type="text" class="glass-input" id="buscador-historial" placeholder="🔍 Buscar en historial..." onkeyup="filtrarHistorial()" style="flex:2;">
         <select class="glass-select" id="filtro-estado-historial" onchange="filtrarHistorial()" style="flex:1;">
           <option value="">Todos</option>
-          <option value="Entregado">Entregado</option>
-          <option value="Cancelado">Cancelado</option>
+          <option value="Entregado" id="opt-filtro-entregado">Entregado</option>
+          <option value="Cancelado" id="opt-filtro-cancelado">Cancelado</option>
         </select>
         <button type="button" class="btn-action" onclick="recargarHistorial()" title="Recargar historial"><i class="fa-solid fa-rotate"></i></button>
       </div>
@@ -152,10 +155,10 @@
           <div class="field">
             <label>Estado</label>
             <select class="glass-select" id="estado">
-              <option value="Pendiente">🟡 Pendiente</option>
-              <option value="En Proceso">🔵 En Proceso</option>
-              <option value="Entregado">🟢 Entregado</option>
-              <option value="Cancelado">🔴 Cancelado</option>
+              <option value="Pendiente" id="opt-form-pendiente">🟡 Pendiente</option>
+              <option value="En Proceso" id="opt-form-proceso">🔵 En Proceso</option>
+              <option value="Entregado" id="opt-form-entregado">🟢 Entregado</option>
+              <option value="Cancelado" id="opt-form-cancelado">🔴 Cancelado</option>
             </select>
           </div>
           <div class="field">
@@ -189,6 +192,44 @@
         <div class="cal-grid" id="cal-dias" style="margin-top: 4px;"></div>
       </div>
     </div>
+
+    <!-- SECCIÓN: CONFIGURACIÓN -->
+    <div id="sec-config" style="display: none;">
+      <div class="glass form-panel" style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h2 style="font-size:1.1rem; color:#c7d2fe;"><i class="fa-solid fa-gear"></i> Configuración</h2>
+          <button onclick="verSeccion('pedidos')" style="background:rgba(255,255,255,0.1); border:none; color:#cbd5e1; padding:5px 10px; border-radius:8px; cursor:pointer;">Volver</button>
+        </div>
+
+        <h3 style="font-size:0.9rem; color:#e2e8f0; margin:10px 0 8px;">Nombres de estados</h3>
+        <div class="form-grid">
+          <div class="field"><label>Pendiente (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-pendiente"></div>
+          <div class="field"><label>En Proceso (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-proceso"></div>
+          <div class="field"><label>Entregado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-entregado"></div>
+          <div class="field"><label>Cancelado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-cancelado"></div>
+        </div>
+        <p style="font-size:0.72rem; color:#94a3b8; margin-top:6px;">Los valores internos se mantienen para compatibilidad con la hoja; aquí cambias la etiqueta visible y los mensajes.</p>
+
+        <h3 style="font-size:0.9rem; color:#e2e8f0; margin:16px 0 8px;">Mensajes automáticos WhatsApp</h3>
+        <div class="form-grid">
+          <div class="field span-2"><label>Mensaje: pedido nuevo</label><textarea class="glass-input" id="cfg-msg-nuevo" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: En Proceso</label><textarea class="glass-input" id="cfg-msg-proceso" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: Entregado</label><textarea class="glass-input" id="cfg-msg-entregado" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: Cancelado</label><textarea class="glass-input" id="cfg-msg-cancelado" rows="3" style="resize:vertical;"></textarea></div>
+        </div>
+        <p style="font-size:0.72rem; color:#94a3b8; margin-top:6px;">Variables: <code>{cliente}</code>, <code>{id}</code>, <code>{producto}</code>, <code>{cantidad}</code>, <code>{total}</code>, <code>{entrega}</code>.</p>
+
+        <h3 style="font-size:0.9rem; color:#e2e8f0; margin:16px 0 8px;">OpenWA</h3>
+        <div class="form-grid">
+          <div class="field span-2"><label>URL base</label><input type="text" class="glass-input" id="cfg-openwa-url" placeholder="http://..."></div>
+          <div class="field"><label>Session / nombre</label><input type="text" class="glass-input" id="cfg-openwa-session" placeholder="pedidos"></div>
+          <div class="field"><label>API Key (dejar vacío para no cambiar)</label><input type="password" class="glass-input" id="cfg-openwa-apikey" placeholder="••••••••"></div>
+        </div>
+        <p id="cfg-openwa-estado" style="font-size:0.72rem; color:#94a3b8; margin-top:6px;"></p>
+
+        <button class="btn-submit" id="btn-guardar-cfg" onclick="guardarConfiguracionUI()"><i class="fa-solid fa-floppy-disk"></i> Guardar configuración</button>
+      </div>
+    </div>
   </div>
 
   <!-- Dock Inferior -->
@@ -203,6 +244,7 @@
     let pedidosData = [];
     let historialData = [];
     let fechaCal = new Date();
+    let appConfig = configDefectoUI();
 
     window.onerror = function(msg, fuente, linea, columna, error) {
       console.error('Error JS en la interfaz:', msg, 'línea', linea);
@@ -223,9 +265,38 @@
       return (parseFloat(p.monto) || 0) * (parseFloat(p.cantidad) || 1);
     }
 
+    function etiquetaEstado(k) {
+      return (appConfig.estados && appConfig.estados[k] && appConfig.estados[k].label) || k;
+    }
+
+    function aplicarEtiquetasEstados() {
+      var m = {
+        'opt-filtro-pendiente': ['Pendiente', ''], 'opt-filtro-proceso': ['En Proceso', ''],
+        'opt-filtro-entregado': ['Entregado', ''], 'opt-filtro-cancelado': ['Cancelado', ''],
+        'opt-form-pendiente': ['Pendiente', '🟡 '], 'opt-form-proceso': ['En Proceso', '🔵 '],
+        'opt-form-entregado': ['Entregado', '🟢 '], 'opt-form-cancelado': ['Cancelado', '🔴 ']
+      };
+      Object.keys(m).forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = m[id][1] + etiquetaEstado(m[id][0]);
+      });
+      if (pedidosData.length) {
+        filtrar();
+        var secHist = document.getElementById('sec-historial');
+        if (secHist && secHist.style.display !== 'none') filtrarHistorial();
+      }
+    }
+
+    function cargarConfigSilencioso() {
+      google.script.run.withSuccessHandler(function(cfg) {
+        if (cfg) { appConfig = cfg; aplicarEtiquetasEstados(); }
+      }).withFailureHandler(function() {}).obtenerConfiguracion();
+    }
+
     window.onload = function() {
       cargarPedidos();
       cargarHistorial();
+      cargarConfigSilencioso();
       document.getElementById('fechaPedido').valueAsDate = new Date();
     };
 
@@ -241,6 +312,7 @@
       document.getElementById('sec-historial').style.display = (sec === 'historial') ? 'block' : 'none';
       document.getElementById('sec-form').style.display = (sec === 'form') ? 'block' : 'none';
       document.getElementById('sec-calendario').style.display = (sec === 'calendario') ? 'block' : 'none';
+      document.getElementById('sec-config').style.display = (sec === 'config') ? 'block' : 'none';
 
       document.getElementById('nav-pedidos').classList.toggle('active', sec === 'pedidos');
       document.getElementById('nav-historial').classList.toggle('active', sec === 'historial');
@@ -248,6 +320,7 @@
 
       if (sec === 'calendario') dibujarCalendario();
       if (sec === 'historial') pintarPedidos(historialData, 'lista-historial-cards', 'No hay pedidos en el historial');
+      if (sec === 'config') cargarConfiguracionUI();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -410,10 +483,10 @@
                 <span class="client-name">${esc(p.cliente)}</span>
               </div>
               <select class="glass-select" onchange="cambiarEstadoRapido('${pid}', this.value)" style="width: auto; padding: 4px 10px; font-size: 0.72rem; border-radius: 50px;">
-                <option value="Pendiente" ${p.estado==='Pendiente'?'selected':''}>🟡 Pendiente</option>
-                <option value="En Proceso" ${p.estado==='En Proceso'?'selected':''}>🔵 En Proceso</option>
-                <option value="Entregado" ${p.estado==='Entregado'?'selected':''}>🟢 Entregado</option>
-                <option value="Cancelado" ${p.estado==='Cancelado'?'selected':''}>🔴 Cancelado</option>
+                <option value="Pendiente" ${p.estado==='Pendiente'?'selected':''}>🟡 ${esc(etiquetaEstado('Pendiente'))}</option>
+                <option value="En Proceso" ${p.estado==='En Proceso'?'selected':''}>🔵 ${esc(etiquetaEstado('En Proceso'))}</option>
+                <option value="Entregado" ${p.estado==='Entregado'?'selected':''}>🟢 ${esc(etiquetaEstado('Entregado'))}</option>
+                <option value="Cancelado" ${p.estado==='Cancelado'?'selected':''}>🔴 ${esc(etiquetaEstado('Cancelado'))}</option>
               </select>
             </div>
             <div class="prod-line">${esc(p.producto)} (x${esc(p.cantidad)})</div>
@@ -602,6 +675,96 @@
       for (let i = 1; i <= resto; i++) {
         cont.innerHTML += `<div class="cal-cell other"><strong>${i}</strong></div>`;
       }
+    }
+
+    function configDefectoUI() {
+      return {
+        estados: {
+          'Pendiente': { label: 'Pendiente' },
+          'En Proceso': { label: 'En Proceso' },
+          'Entregado': { label: 'Entregado' },
+          'Cancelado': { label: 'Cancelado' }
+        },
+        mensajes: {
+          'nuevo': 'Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!',
+          'En Proceso': 'Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.',
+          'Entregado': 'Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!',
+          'Cancelado': 'Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.'
+        },
+        openwa: { baseUrl: '', session: 'pedidos', apiKeySet: false, apiKeyMask: '' }
+      };
+    }
+
+    function llenarConfiguracionUI(cfg) {
+      cfg = cfg || configDefectoUI();
+      appConfig = cfg;
+      aplicarEtiquetasEstados();
+      document.getElementById('cfg-est-pendiente').value = (cfg.estados.Pendiente && cfg.estados.Pendiente.label) || 'Pendiente';
+      document.getElementById('cfg-est-proceso').value = (cfg.estados['En Proceso'] && cfg.estados['En Proceso'].label) || 'En Proceso';
+      document.getElementById('cfg-est-entregado').value = (cfg.estados.Entregado && cfg.estados.Entregado.label) || 'Entregado';
+      document.getElementById('cfg-est-cancelado').value = (cfg.estados.Cancelado && cfg.estados.Cancelado.label) || 'Cancelado';
+      document.getElementById('cfg-msg-nuevo').value = cfg.mensajes.nuevo || '';
+      document.getElementById('cfg-msg-proceso').value = cfg.mensajes['En Proceso'] || '';
+      document.getElementById('cfg-msg-entregado').value = cfg.mensajes.Entregado || '';
+      document.getElementById('cfg-msg-cancelado').value = cfg.mensajes.Cancelado || '';
+      document.getElementById('cfg-openwa-url').value = (cfg.openwa && cfg.openwa.baseUrl) || '';
+      document.getElementById('cfg-openwa-session').value = (cfg.openwa && cfg.openwa.session) || 'pedidos';
+      document.getElementById('cfg-openwa-apikey').value = '';
+      document.getElementById('cfg-openwa-estado').innerText = cfg.openwa && cfg.openwa.apiKeySet
+        ? ('API Key configurada: ' + (cfg.openwa.apiKeyMask || '••••'))
+        : 'No hay API Key configurada.';
+    }
+
+    function cargarConfiguracionUI() {
+      notificar('⏳ Cargando configuración...');
+      google.script.run.withSuccessHandler(function(cfg) {
+        llenarConfiguracionUI(cfg || configDefectoUI());
+        notificar('✅ Configuración cargada');
+      }).withFailureHandler(function(err) {
+        console.error('Error cargando config:', err);
+        llenarConfiguracionUI(configDefectoUI());
+        notificar('⚠️ No se pudo cargar configuración');
+      }).obtenerConfiguracion();
+    }
+
+    function guardarConfiguracionUI() {
+      var btn = document.getElementById('btn-guardar-cfg');
+      btn.disabled = true;
+      btn.innerText = 'Guardando...';
+      var cfg = {
+        estados: {
+          'Pendiente': { label: document.getElementById('cfg-est-pendiente').value.trim() || 'Pendiente' },
+          'En Proceso': { label: document.getElementById('cfg-est-proceso').value.trim() || 'En Proceso' },
+          'Entregado': { label: document.getElementById('cfg-est-entregado').value.trim() || 'Entregado' },
+          'Cancelado': { label: document.getElementById('cfg-est-cancelado').value.trim() || 'Cancelado' }
+        },
+        mensajes: {
+          'nuevo': document.getElementById('cfg-msg-nuevo').value,
+          'En Proceso': document.getElementById('cfg-msg-proceso').value,
+          'Entregado': document.getElementById('cfg-msg-entregado').value,
+          'Cancelado': document.getElementById('cfg-msg-cancelado').value
+        },
+        openwa: {
+          baseUrl: document.getElementById('cfg-openwa-url').value.trim(),
+          session: document.getElementById('cfg-openwa-session').value.trim() || 'pedidos',
+          apiKey: document.getElementById('cfg-openwa-apikey').value.trim()
+        }
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar configuración';
+        if (res && res.ok) {
+          llenarConfiguracionUI(res.config || cfg);
+          notificar('✅ Configuración guardada');
+        } else {
+          notificar('⚠️ ' + (res && res.mensaje ? res.mensaje : 'No se pudo guardar'));
+        }
+      }).withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar configuración';
+        notificar('❌ Error al guardar configuración');
+        console.error(err);
+      }).guardarConfiguracion(cfg);
     }
   </script>
 </body>
