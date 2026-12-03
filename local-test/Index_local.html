@@ -51,6 +51,10 @@
     .btn-action { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 0.78rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
     .btn-wsp { background: rgba(34, 197, 94, 0.2); border-color: rgba(34, 197, 94, 0.4); color: #4ade80; font-weight: 600; }
     .btn-delete { color: #f43f5e; background: rgba(244, 63, 94, 0.1); border-color: rgba(244, 63, 94, 0.25); }
+    .btn-pagado { color: #fbbf24; background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.28); font-weight: 600; }
+    .btn-pagado.activo { color: #052e16; background: #34d399; border-color: #34d399; }
+    .badge-pagado { font-size: 0.66rem; font-weight: 700; background: rgba(52,211,153,0.18); color: #34d399; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(52,211,153,0.28); margin-left: 6px; white-space: nowrap; }
+    .order-card.pagado { box-shadow: inset 0 0 0 1px rgba(52,211,153,0.18); }
     .form-panel { padding: 18px; }
     .form-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
     @media (min-width: 600px) { .form-grid { grid-template-columns: repeat(2, 1fr); } .span-2 { grid-column: span 2; } }
@@ -166,6 +170,7 @@
           <button onclick="verSeccion('pedidos')" style="background:rgba(255,255,255,0.1); border:none; color:#cbd5e1; padding:5px 10px; border-radius:8px; cursor:pointer;">Cancelar</button>
         </div>
         <input type="hidden" id="pedido-id">
+        <input type="hidden" id="pagado" value="false">
         <div class="form-grid">
           <div class="field"><label>Cliente *</label><input type="text" class="glass-input" id="cliente" placeholder="Nombre cliente"></div>
           <div class="field"><label>WhatsApp / Teléfono</label><input type="text" class="glass-input" id="telefono" placeholder="+569..."></div>
@@ -312,6 +317,10 @@
       return (parseFloat(p.monto) || 0) * (parseFloat(p.cantidad) || 1);
     }
 
+    function esPagado(p) {
+      return p && (p.pagado === true || p.pagado === 'true' || p.pagado === 1 || p.pagado === '1');
+    }
+
     function etiquetaEstado(k) {
       return (appConfig.estados && appConfig.estados[k] && appConfig.estados[k].label) || k;
     }
@@ -376,6 +385,7 @@
 
     function abrirNuevo() {
       document.getElementById('pedido-id').value = '';
+      document.getElementById('pagado').value = 'false';
       document.getElementById('cliente').value = '';
       document.getElementById('telefono').value = '';
       document.getElementById('producto').value = '';
@@ -528,13 +538,18 @@
         if (numWsp.length === 9 && numWsp.charAt(0) !== '0') numWsp = '56' + numWsp;
         else if (numWsp.length === 10 && numWsp.charAt(0) === '0') numWsp = '56' + numWsp.substring(1);
         let wspBtn = numWsp ? `<a href="https://wa.me/${numWsp}" target="_blank" class="btn-action btn-wsp" title="Abrir WhatsApp"><i class="fa-brands fa-whatsapp"></i> WSP</a>` : '';
+        let pagado = esPagado(p);
+        let pagadoClass = pagado ? ' pagado' : '';
+        let pagadoBadge = pagado ? '<span class="badge-pagado">Pagado</span>' : '';
+        let pagadoBtn = `<button class="btn-action btn-pagado ${pagado ? 'activo' : ''}" onclick="togglePagado('${pid}')" title="${pagado ? 'Marcar como no pagado' : 'Marcar como pagado'}"><i class="fa-solid fa-circle-dollar-to-slot"></i> ${pagado ? 'Pagado' : 'Pagar'}</button>`;
 
         box.innerHTML += `
-          <div class="glass order-card ${pClass}">
+          <div class="glass order-card ${pClass}${pagadoClass}">
             <div class="card-top">
               <div>
                 <span class="order-id">${pid}</span>
                 <span class="client-name">${esc(p.cliente)}</span>
+                ${pagadoBadge}
               </div>
               <select class="glass-select" onchange="cambiarEstadoRapido('${pid}', this.value)" style="width: auto; padding: 4px 10px; font-size: 0.72rem; border-radius: 50px;">
                 <option value="Pendiente" ${p.estado==='Pendiente'?'selected':''}>🟡 ${esc(etiquetaEstado('Pendiente'))}</option>
@@ -549,6 +564,7 @@
               <span>📅 ${esc(p.fechaEntrega)}</span>
               <span class="price-tag">$${montoTotal(p).toLocaleString('es-CL')}</span>
               <div class="card-actions">
+                ${pagadoBtn}
                 ${wspBtn}
                 <button class="btn-action" onclick="editarPedido('${pid}')"><i class="fa-solid fa-pen"></i></button>
                 <button class="btn-action btn-delete" onclick="borrarPedido('${pid}')"><i class="fa-solid fa-trash"></i></button>
@@ -564,16 +580,34 @@
       if (!p) return;
       let estadoAnterior = p.estado;
       p.estado = nuevoEstado;
-      notificar('⏳ Actualizando estado...');
+      notificar('? Actualizando estado...');
       google.script.run.withSuccessHandler(function(msg) {
-        notificar('✅ Estado actualizado');
+        notificar('? Estado actualizado');
         cargarPedidos();
         cargarHistorial();
       }).withFailureHandler(function(err) {
         p.estado = estadoAnterior;
         cargarPedidos();
         cargarHistorial();
-        notificar('❌ Error al actualizar estado');
+        notificar('? Error al actualizar estado');
+      }).guardarPedido(p);
+    }
+
+    function togglePagado(id) {
+      let p = buscarPedido(id);
+      if (!p) return;
+      let anterior = !!esPagado(p);
+      p.pagado = !anterior;
+      notificar(p.pagado ? '? Marcando como pagado...' : '? Marcando como no pagado...');
+      google.script.run.withSuccessHandler(function() {
+        notificar(p.pagado ? '? Pedido marcado como pagado' : '? Pedido marcado como no pagado');
+        cargarPedidos();
+        cargarHistorial();
+      }).withFailureHandler(function(err) {
+        p.pagado = anterior;
+        cargarPedidos();
+        cargarHistorial();
+        notificar('? Error al actualizar el pago');
       }).guardarPedido(p);
     }
 
@@ -606,6 +640,7 @@
       if (!p) return;
       cerrarDia();
       document.getElementById('pedido-id').value = p.id;
+      document.getElementById('pagado').value = p.pagado ? 'true' : 'false';
       document.getElementById('cliente').value = p.cliente;
       document.getElementById('telefono').value = p.telefono || '';
       document.getElementById('producto').value = p.producto;
@@ -646,6 +681,7 @@
         fechaEntrega: document.getElementById('fechaEntrega').value,
         estado: document.getElementById('estado').value,
         prioridad: document.getElementById('prioridad').value,
+        pagado: document.getElementById('pagado').value === 'true',
         notas: document.getElementById('notas').value.trim()
       };
 
