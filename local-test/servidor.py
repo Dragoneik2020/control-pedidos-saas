@@ -29,6 +29,8 @@ def mensaje_wsp(p, motivo):
         return encabezado + "✅ Recibimos tu pedido.\n" + detalle + "Te avisaremos cuando esté listo. ¡Gracias!"
     if motivo == "En Proceso":
         return encabezado + "🔵 Tu pedido está en preparación.\n" + detalle + "Te avisaremos cuando esté entregado."
+    if motivo == "Completado":
+        return encabezado + "🟣 Tu pedido está listo.\n" + detalle + "Coordina la entrega cuando quieras. ¡Gracias!"
     if motivo == "Entregado":
         return encabezado + "🟢 Tu pedido fue entregado.\n" + detalle + "¡Gracias por confiar en nosotros!"
     if motivo == "Cancelado":
@@ -80,12 +82,14 @@ class Handler(BaseHTTPRequestHandler):
             "estados": {
                 "Pendiente": {"label": "Pendiente"},
                 "En Proceso": {"label": "En Proceso"},
+                "Completado": {"label": "Completado"},
                 "Entregado": {"label": "Entregado"},
                 "Cancelado": {"label": "Cancelado"},
             },
             "mensajes": {
                 "nuevo": "Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!",
                 "En Proceso": "Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.",
+                "Completado": "Hola {cliente} 👋\n🟣 Tu pedido está listo.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nCoordina la entrega cuando quieras. ¡Gracias!",
                 "Entregado": "Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!",
                 "Cancelado": "Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.",
             },
@@ -181,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             if telefono:
                 if era_nuevo and estado_anterior == "":
                     registrar_notif(p, "nuevo")
-                elif p.get("estado") != estado_anterior and p.get("estado") in ("En Proceso", "Entregado", "Cancelado"):
+                elif p.get("estado") != estado_anterior and p.get("estado") in ("En Proceso", "Completado", "Entregado", "Cancelado"):
                     registrar_notif(p, p.get("estado"))
 
             return self._json({"result": "Pedido " + p["id"] + " guardado con éxito"})

@@ -45,12 +45,14 @@ function configPorDefecto() {
     estados: {
       'Pendiente': { label: 'Pendiente' },
       'En Proceso': { label: 'En Proceso' },
+      'Completado': { label: 'Completado' },
       'Entregado': { label: 'Entregado' },
       'Cancelado': { label: 'Cancelado' }
     },
     mensajes: {
       'nuevo': 'Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!',
       'En Proceso': 'Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.',
+      'Completado': 'Hola {cliente} 👋\n🟣 Tu pedido está listo.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nCoordina la entrega cuando quieras. ¡Gracias!',
       'Entregado': 'Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!',
       'Cancelado': 'Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.'
     },
@@ -429,7 +431,7 @@ function guardarPedido(pedido) {
       if (eraNuevo && estadoAnterior === '') {
         enviarWhatsApp(telefonoDestino, mensajePedido(pedido, 'nuevo'));
       } else if (pedido.estado !== estadoAnterior &&
-                 ['En Proceso', 'Entregado', 'Cancelado'].indexOf(pedido.estado) !== -1) {
+                 ['En Proceso', 'Completado', 'Entregado', 'Cancelado'].indexOf(pedido.estado) !== -1) {
         enviarWhatsApp(telefonoDestino, mensajePedido(pedido, pedido.estado));
       }
     }

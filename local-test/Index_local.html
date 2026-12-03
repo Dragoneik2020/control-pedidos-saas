@@ -113,6 +113,7 @@
           <option value="">Todos</option>
           <option value="Pendiente" id="opt-filtro-pendiente">Pendiente</option>
           <option value="En Proceso" id="opt-filtro-proceso">En Proceso</option>
+          <option value="Completado" id="opt-filtro-completado">Completado</option>
         </select>
       </div>
       <div id="lista-cards">
@@ -157,6 +158,7 @@
             <select class="glass-select" id="estado">
               <option value="Pendiente" id="opt-form-pendiente">🟡 Pendiente</option>
               <option value="En Proceso" id="opt-form-proceso">🔵 En Proceso</option>
+              <option value="Completado" id="opt-form-completado">🟣 Completado</option>
               <option value="Entregado" id="opt-form-entregado">🟢 Entregado</option>
               <option value="Cancelado" id="opt-form-cancelado">🔴 Cancelado</option>
             </select>
@@ -205,6 +207,7 @@
         <div class="form-grid">
           <div class="field"><label>Pendiente (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-pendiente"></div>
           <div class="field"><label>En Proceso (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-proceso"></div>
+          <div class="field"><label>Completado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-completado"></div>
           <div class="field"><label>Entregado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-entregado"></div>
           <div class="field"><label>Cancelado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-cancelado"></div>
         </div>
@@ -214,6 +217,7 @@
         <div class="form-grid">
           <div class="field span-2"><label>Mensaje: pedido nuevo</label><textarea class="glass-input" id="cfg-msg-nuevo" rows="3" style="resize:vertical;"></textarea></div>
           <div class="field span-2"><label>Mensaje: En Proceso</label><textarea class="glass-input" id="cfg-msg-proceso" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: Completado</label><textarea class="glass-input" id="cfg-msg-completado" rows="3" style="resize:vertical;"></textarea></div>
           <div class="field span-2"><label>Mensaje: Entregado</label><textarea class="glass-input" id="cfg-msg-entregado" rows="3" style="resize:vertical;"></textarea></div>
           <div class="field span-2"><label>Mensaje: Cancelado</label><textarea class="glass-input" id="cfg-msg-cancelado" rows="3" style="resize:vertical;"></textarea></div>
         </div>
@@ -273,8 +277,10 @@
     function aplicarEtiquetasEstados() {
       var m = {
         'opt-filtro-pendiente': ['Pendiente', ''], 'opt-filtro-proceso': ['En Proceso', ''],
+        'opt-filtro-completado': ['Completado', ''],
         'opt-filtro-entregado': ['Entregado', ''], 'opt-filtro-cancelado': ['Cancelado', ''],
         'opt-form-pendiente': ['Pendiente', '🟡 '], 'opt-form-proceso': ['En Proceso', '🔵 '],
+        'opt-form-completado': ['Completado', '🟣 '],
         'opt-form-entregado': ['Entregado', '🟢 '], 'opt-form-cancelado': ['Cancelado', '🔴 ']
       };
       Object.keys(m).forEach(function(id) {
@@ -434,8 +440,8 @@
         return true;
       });
       document.getElementById('kpi-total').innerText = todos.length;
-      document.getElementById('kpi-activos').innerText = (data || []).filter(p => p.estado === 'Pendiente' || p.estado === 'En Proceso').length;
-      document.getElementById('kpi-listos').innerText = todos.filter(p => p.estado === 'Entregado').length;
+      document.getElementById('kpi-activos').innerText = (data || []).filter(p => p.estado === 'Pendiente' || p.estado === 'En Proceso' || p.estado === 'Completado').length;
+      document.getElementById('kpi-listos').innerText = todos.filter(p => p.estado === 'Completado').length;
       let suma = todos.reduce((acc, p) => acc + (p.estado === 'Entregado' ? montoTotal(p) : 0), 0);
       document.getElementById('kpi-ingresos').innerText = '$' + suma.toLocaleString('es-CL');
     }
@@ -486,6 +492,7 @@
               <select class="glass-select" onchange="cambiarEstadoRapido('${pid}', this.value)" style="width: auto; padding: 4px 10px; font-size: 0.72rem; border-radius: 50px;">
                 <option value="Pendiente" ${p.estado==='Pendiente'?'selected':''}>🟡 ${esc(etiquetaEstado('Pendiente'))}</option>
                 <option value="En Proceso" ${p.estado==='En Proceso'?'selected':''}>🔵 ${esc(etiquetaEstado('En Proceso'))}</option>
+                <option value="Completado" ${p.estado==='Completado'?'selected':''}>🟣 ${esc(etiquetaEstado('Completado'))}</option>
                 <option value="Entregado" ${p.estado==='Entregado'?'selected':''}>🟢 ${esc(etiquetaEstado('Entregado'))}</option>
                 <option value="Cancelado" ${p.estado==='Cancelado'?'selected':''}>🔴 ${esc(etiquetaEstado('Cancelado'))}</option>
               </select>
@@ -683,12 +690,14 @@
         estados: {
           'Pendiente': { label: 'Pendiente' },
           'En Proceso': { label: 'En Proceso' },
+          'Completado': { label: 'Completado' },
           'Entregado': { label: 'Entregado' },
           'Cancelado': { label: 'Cancelado' }
         },
         mensajes: {
           'nuevo': 'Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!',
           'En Proceso': 'Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.',
+          'Completado': 'Hola {cliente} 👋\n🟣 Tu pedido está listo.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nCoordina la entrega cuando quieras. ¡Gracias!',
           'Entregado': 'Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!',
           'Cancelado': 'Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.'
         },
@@ -702,10 +711,12 @@
       aplicarEtiquetasEstados();
       document.getElementById('cfg-est-pendiente').value = (cfg.estados.Pendiente && cfg.estados.Pendiente.label) || 'Pendiente';
       document.getElementById('cfg-est-proceso').value = (cfg.estados['En Proceso'] && cfg.estados['En Proceso'].label) || 'En Proceso';
+      document.getElementById('cfg-est-completado').value = (cfg.estados.Completado && cfg.estados.Completado.label) || 'Completado';
       document.getElementById('cfg-est-entregado').value = (cfg.estados.Entregado && cfg.estados.Entregado.label) || 'Entregado';
       document.getElementById('cfg-est-cancelado').value = (cfg.estados.Cancelado && cfg.estados.Cancelado.label) || 'Cancelado';
       document.getElementById('cfg-msg-nuevo').value = cfg.mensajes.nuevo || '';
       document.getElementById('cfg-msg-proceso').value = cfg.mensajes['En Proceso'] || '';
+      document.getElementById('cfg-msg-completado').value = cfg.mensajes.Completado || '';
       document.getElementById('cfg-msg-entregado').value = cfg.mensajes.Entregado || '';
       document.getElementById('cfg-msg-cancelado').value = cfg.mensajes.Cancelado || '';
       document.getElementById('cfg-openwa-url').value = (cfg.openwa && cfg.openwa.baseUrl) || '';
@@ -736,12 +747,14 @@
         estados: {
           'Pendiente': { label: document.getElementById('cfg-est-pendiente').value.trim() || 'Pendiente' },
           'En Proceso': { label: document.getElementById('cfg-est-proceso').value.trim() || 'En Proceso' },
+          'Completado': { label: document.getElementById('cfg-est-completado').value.trim() || 'Completado' },
           'Entregado': { label: document.getElementById('cfg-est-entregado').value.trim() || 'Entregado' },
           'Cancelado': { label: document.getElementById('cfg-est-cancelado').value.trim() || 'Cancelado' }
         },
         mensajes: {
           'nuevo': document.getElementById('cfg-msg-nuevo').value,
           'En Proceso': document.getElementById('cfg-msg-proceso').value,
+          'Completado': document.getElementById('cfg-msg-completado').value,
           'Entregado': document.getElementById('cfg-msg-entregado').value,
           'Cancelado': document.getElementById('cfg-msg-cancelado').value
         },
