@@ -9,3 +9,6 @@ local-test/backup_*/
 __pycache__/
 *.pyc
 ~$*
+
+# Copias de trabajo de la consola de administracion
+admin/.trabajo/
