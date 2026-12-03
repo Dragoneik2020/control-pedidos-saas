@@ -1,0 +1,45 @@
+SIMULADOR LOCAL DE LA APP DE PEDIDOS
+====================================
+
+Sirve para probar la interfaz y la lógica SIN Google Apps Script.
+Las funciones de Sheets/Calendar se emulan con un archivo JSON local.
+
+PASOS
+-----
+
+1) Importar tu hoja de cálculo (cuando me la pases):
+   python importar_hoja.py "ruta\a\tu\archivo.xlsx"
+   (también funciona con .csv)
+   Esto genera/actualiza pedidos.json con las filas B:L desde la fila 6.
+
+2) Arrancar el servidor:
+   python servidor.py
+
+3) Abrir en el navegador:
+   http://localhost:8765
+
+QUÉ SE PUEDE PROBAR
+-------------------
+
+- Carga de pedidos y KPIs.
+- Tarjetas de activos e historial.
+- Buscador y filtros.
+- Cambio rápido de estado.
+- Alta, edición y borrado de pedidos (se guardan en pedidos.json).
+- Calendario y botón Sync (el sync solo cuenta entregas, no crea eventos reales).
+
+LIMITACIONES
+------------
+
+- No se conecta a Google Sheets real.
+- No crea eventos en Google Calendar real.
+- No hay permisos ni despliegue de Apps Script.
+
+ARCHIVOS
+--------
+
+- Index_local.html : copia de HTML.txt con el mock inyectado.
+- mock.js          : emula google.script.run.
+- servidor.py      : servidor HTTP + lógica de guardar/editar/borrar.
+- importar_hoja.py : convierte el xlsx/csv a pedidos.json.
+- pedidos.json     : datos locales (se modifican al guardar/borrar).

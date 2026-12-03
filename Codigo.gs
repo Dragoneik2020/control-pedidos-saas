@@ -1,0 +1,506 @@
+// CONFIGURACIÓN: Si prefieres enlazar por ID, pégalo aquí entre las comillas. Si está vacío, usa la hoja activa.
+var SPREADSHEET_ID = '1nYaAqDBlrdVI_bQ9F9QUzcILWnxmi3MoZDDWH-Hm6eU'; 
+
+function getSS() {
+  if (SPREADSHEET_ID && SPREADSHEET_ID !== '') {
+    return SpreadsheetApp.openById(SPREADSHEET_ID);
+  }
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+// FUNCIÓN OBLIGATORIA PARA LA APLICACIÓN WEB
+function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile('Index')
+      .setTitle('Control de Pedidos')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function formatearFecha(valor) {
+  if (!valor) return '';
+  try {
+    if (valor instanceof Date) {
+      if (isNaN(valor.getTime())) return '';
+      return Utilities.formatDate(valor, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    }
+    var texto = String(valor).trim();
+    var partes = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (partes) {
+      return partes[3] + '-' + ('0' + partes[2]).slice(-2) + '-' + ('0' + partes[1]).slice(-2);
+    }
+    var fecha = new Date(valor);
+    if (isNaN(fecha.getTime())) return '';
+    return Utilities.formatDate(fecha, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  } catch (e) {
+    return '';
+  }
+}
+
+function montoTotal(pedido) {
+  return (Number(pedido.monto) || 0) * (Number(pedido.cantidad) || 1);
+}
+
+function configPorDefecto() {
+  return {
+    estados: {
+      'Pendiente': { label: 'Pendiente' },
+      'En Proceso': { label: 'En Proceso' },
+      'Entregado': { label: 'Entregado' },
+      'Cancelado': { label: 'Cancelado' }
+    },
+    mensajes: {
+      'nuevo': 'Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!',
+      'En Proceso': 'Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.',
+      'Entregado': 'Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!',
+      'Cancelado': 'Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.'
+    },
+    openwa: {
+      baseUrl: 'http://panel-openwa-7e9e2b-45-239-216-170.sslip.io',
+      session: 'pedidos',
+      apiKey: ''
+    }
+  };
+}
+
+function obtenerConfigApp() {
+  var def = configPorDefecto();
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var raw = props.getProperty('APP_CONFIG');
+    if (raw) {
+      var guardada = JSON.parse(raw);
+      if (guardada.estados) {
+        Object.keys(def.estados).forEach(function(k) {
+          if (guardada.estados[k] && guardada.estados[k].label) def.estados[k].label = String(guardada.estados[k].label);
+        });
+      }
+      if (guardada.mensajes) {
+        Object.keys(def.mensajes).forEach(function(k) {
+          if (typeof guardada.mensajes[k] === 'string' && guardada.mensajes[k].trim()) def.mensajes[k] = guardada.mensajes[k];
+        });
+      }
+      if (guardada.openwa) {
+        if (guardada.openwa.baseUrl) def.openwa.baseUrl = String(guardada.openwa.baseUrl);
+        if (guardada.openwa.session) def.openwa.session = String(guardada.openwa.session);
+        if (typeof guardada.openwa.apiKey === 'string') def.openwa.apiKey = guardada.openwa.apiKey;
+      }
+    }
+    // Compatibilidad con propiedades antiguas
+    var oldBase = props.getProperty('OPENWA_BASE_URL') || props.getProperty('OPENWA_URL');
+    var oldSession = props.getProperty('OPENWA_SESSION');
+    var oldKey = props.getProperty('OPENWA_API_KEY');
+    if (!def.openwa.baseUrl && oldBase) def.openwa.baseUrl = oldBase;
+    if ((!def.openwa.session || def.openwa.session === 'pedidos') && oldSession) def.openwa.session = oldSession;
+    if (!def.openwa.apiKey && oldKey) def.openwa.apiKey = oldKey;
+  } catch (e) {
+    Logger.log('Error leyendo APP_CONFIG: ' + e.message);
+  }
+  return def;
+}
+
+function obtenerConfiguracion() {
+  var cfg = obtenerConfigApp();
+  return {
+    estados: cfg.estados,
+    mensajes: cfg.mensajes,
+    openwa: {
+      baseUrl: cfg.openwa.baseUrl,
+      session: cfg.openwa.session,
+      apiKeySet: !!cfg.openwa.apiKey,
+      apiKeyMask: cfg.openwa.apiKey ? ('••••' + String(cfg.openwa.apiKey).slice(-4)) : ''
+    }
+  };
+}
+
+function guardarConfiguracion(cfg) {
+  try {
+    var actual = obtenerConfigApp();
+    var def = configPorDefecto();
+
+    if (cfg && cfg.estados) {
+      Object.keys(def.estados).forEach(function(k) {
+        if (cfg.estados[k] && typeof cfg.estados[k].label === 'string' && cfg.estados[k].label.trim()) {
+          actual.estados[k].label = cfg.estados[k].label.trim();
+        }
+      });
+    }
+    if (cfg && cfg.mensajes) {
+      Object.keys(def.mensajes).forEach(function(k) {
+        if (typeof cfg.mensajes[k] === 'string' && cfg.mensajes[k].trim()) {
+          actual.mensajes[k] = cfg.mensajes[k];
+        }
+      });
+    }
+    if (cfg && cfg.openwa) {
+      if (typeof cfg.openwa.baseUrl === 'string') actual.openwa.baseUrl = cfg.openwa.baseUrl.trim();
+      if (typeof cfg.openwa.session === 'string') actual.openwa.session = cfg.openwa.session.trim();
+      if (typeof cfg.openwa.apiKey === 'string' && cfg.openwa.apiKey.trim()) {
+        actual.openwa.apiKey = cfg.openwa.apiKey.trim();
+      }
+    }
+
+    PropertiesService.getScriptProperties().setProperty('APP_CONFIG', JSON.stringify(actual));
+    return { ok: true, mensaje: 'Configuración guardada', config: obtenerConfiguracion() };
+  } catch (e) {
+    return { ok: false, mensaje: 'Error al guardar configuración: ' + e.message };
+  }
+}
+
+function aplicarPlantilla(texto, pedido) {
+  var mapa = {
+    '{cliente}': String(pedido.cliente || ''),
+    '{id}': String(pedido.id || ''),
+    '{producto}': String(pedido.producto || ''),
+    '{cantidad}': String(pedido.cantidad || 1),
+    '{total}': montoTotal(pedido).toLocaleString('es-CL'),
+    '{entrega}': String(pedido.fechaEntrega || 'a confirmar')
+  };
+  var out = String(texto || '');
+  Object.keys(mapa).forEach(function(k) { out = out.split(k).join(mapa[k]); });
+  return out;
+}
+
+function mensajePedido(pedido, motivo) {
+  var cfg = obtenerConfigApp();
+  var plantilla = cfg.mensajes[motivo];
+  if (plantilla) return aplicarPlantilla(plantilla, pedido);
+  return aplicarPlantilla(configPorDefecto().mensajes[motivo] || 'Pedido {id}: {producto}', pedido);
+}
+
+function resolverSesionOpenWA(base, apiKey, session) {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(session)) return session;
+
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'OPENWA_ID_' + session;
+  var guardado = cache.get(cacheKey);
+  if (guardado) return guardado;
+
+  try {
+    var opciones = {
+      method: 'get',
+      headers: { 'X-API-Key': apiKey },
+      muteHttpExceptions: true
+    };
+    var respuesta = UrlFetchApp.fetch(base + '/api/sessions', opciones);
+    if (respuesta.getResponseCode() !== 200) return session;
+    var lista = JSON.parse(respuesta.getContentText());
+    for (var i = 0; i < lista.length; i++) {
+      if (lista[i].id === session || lista[i].name === session) {
+        cache.put(cacheKey, lista[i].id, 3600);
+        return lista[i].id;
+      }
+    }
+  } catch (e) {
+    Logger.log('No se pudo resolver la sesión OpenWA: ' + e.message);
+  }
+  return session;
+}
+
+function enviarWhatsApp(telefono, texto) {
+  try {
+    var cfg = obtenerConfigApp();
+    var base = String(cfg.openwa.baseUrl || '').replace(/\/$/, '');
+    var session = String(cfg.openwa.session || 'pedidos');
+    var apiKey = String(cfg.openwa.apiKey || '');
+    if (!apiKey) { Logger.log('OpenWA: falta API Key en configuración'); return false; }
+    if (!base || !session || !telefono || !texto) return false;
+
+    var numero = String(telefono).replace(/[^0-9]/g, '');
+    if (!numero) return false;
+    if (numero.length === 9 && numero.charAt(0) !== '0') numero = '56' + numero;
+    else if (numero.length === 10 && numero.charAt(0) === '0') numero = '56' + numero.substring(1);
+
+    var sessionId = resolverSesionOpenWA(base, apiKey, session);
+    var opciones = {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'X-API-Key': apiKey },
+      payload: JSON.stringify({ chatId: numero + '@c.us', text: texto }),
+      muteHttpExceptions: true
+    };
+    var endpoint = base + '/api/sessions/' + encodeURIComponent(sessionId) + '/messages/send-text';
+    var respuesta = UrlFetchApp.fetch(endpoint, opciones);
+    var codigo = respuesta.getResponseCode();
+    if (codigo < 200 || codigo >= 300) {
+      Logger.log('OpenWA HTTP ' + codigo + ': ' + respuesta.getContentText());
+      return false;
+    }
+    return true;
+  } catch (e) {
+    Logger.log('Error OpenWA: ' + e.message);
+    return false;
+  }
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+      .createMenu('🚀 Gestión de Pedidos')
+      .addItem('Abrir Panel', 'abrirApp')
+      .addItem('Sincronizar Calendario', 'sincronizarEventosCalendario')
+      .addToUi();
+}
+
+function abrirApp() {
+  var html = HtmlService.createHtmlOutputFromFile('Index')
+      .setTitle('Control de Pedidos')
+      .setWidth(1000)
+      .setHeight(700);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Panel de Control de Pedidos');
+}
+
+function obtenerPedidos() {
+  try {
+    var ss = getSS();
+    if (!ss) {
+      Logger.log('obtenerPedidos: no hay hoja activa ni SPREADSHEET_ID válido');
+      return [];
+    }
+    var sheet = ss.getSheetByName('Pedidos');
+    if (!sheet) return [];
+    
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 6) return [];
+    
+    var range = sheet.getRange(6, 2, lastRow - 5, 11);
+    var values = range.getValues();
+    var pedidos = [];
+    
+    for (var i = 0; i < values.length; i++) {
+      var row = values[i];
+      if (row[0] && String(row[0]).trim() !== "") {
+        pedidos.push({
+          id: String(row[0]),
+          cliente: row[1] || "",
+          telefono: row[2] || "",
+          producto: row[3] || "",
+          cantidad: row[4] || 1,
+          monto: row[5] || 0,
+          fechaPedido: formatearFecha(row[6]),
+          fechaEntrega: formatearFecha(row[7]),
+          estado: row[8] || "Pendiente",
+          prioridad: row[9] || "Media",
+          notas: row[10] || ""
+        });
+      }
+    }
+    return pedidos;
+  } catch(e) {
+    Logger.log('Error en obtenerPedidos: ' + (e && e.message ? e.message : String(e)));
+    return [];
+  }
+}
+
+function obtenerHistorial() {
+  try {
+    var ss = getSS();
+    if (!ss) return [];
+    var sheet = ss.getSheetByName('Historial');
+    if (!sheet) return [];
+
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return [];
+
+    var values = sheet.getRange(2, 2, lastRow - 1, 11).getValues();
+    var historial = [];
+    for (var i = 0; i < values.length; i++) {
+      var row = values[i];
+      if (!row[0] || String(row[0]).trim() === '') continue;
+      historial.push({
+        id: String(row[0]),
+        cliente: row[1] || "",
+        telefono: row[2] || "",
+        producto: row[3] || "",
+        cantidad: row[4] || 1,
+        monto: row[5] || 0,
+        fechaPedido: formatearFecha(row[6]),
+        fechaEntrega: formatearFecha(row[7]),
+        estado: row[8] || "Entregado",
+        prioridad: row[9] || "Media",
+        notas: row[10] || ""
+      });
+    }
+    return historial;
+  } catch(e) {
+    Logger.log('Error en obtenerHistorial: ' + (e && e.message ? e.message : String(e)));
+    return [];
+  }
+}
+
+function guardarPedido(pedido) {
+  try {
+    var ss = getSS();
+    var sheetPedidos = ss.getSheetByName('Pedidos');
+    if (!sheetPedidos) return "Error: No se encontró la hoja Pedidos";
+    var sheetHistorial = ss.getSheetByName('Historial');
+
+    var sheet = sheetPedidos;
+    var filaInicio = 6;
+    var rowIndex = -1;
+
+    if (pedido.id && pedido.id !== "") {
+      var hojasBuscar = [{ sh: sheetPedidos, inicio: 6 }];
+      if (sheetHistorial) hojasBuscar.push({ sh: sheetHistorial, inicio: 2 });
+      for (var b = 0; b < hojasBuscar.length; b++) {
+        var hb = hojasBuscar[b];
+        var lastB = hb.sh.getLastRow();
+        if (lastB < hb.inicio) continue;
+        var idsB = hb.sh.getRange(hb.inicio, 2, lastB - hb.inicio + 1, 1).getValues();
+        for (var i = 0; i < idsB.length; i++) {
+          if (String(idsB[i][0]).trim() === String(pedido.id).trim()) {
+            sheet = hb.sh;
+            filaInicio = hb.inicio;
+            rowIndex = i + hb.inicio;
+            break;
+          }
+        }
+        if (rowIndex !== -1) break;
+      }
+    }
+
+    var eraNuevo = (rowIndex === -1);
+    var estadoAnterior = '';
+    var telefonoDestino = pedido.telefono || '';
+    if (!eraNuevo) {
+      var filaAnterior = sheet.getRange(rowIndex, 2, 1, 11).getValues()[0];
+      estadoAnterior = String(filaAnterior[8] || '');
+      if (!telefonoDestino) telefonoDestino = filaAnterior[2] || '';
+    }
+
+    var esHistorial = (pedido.estado === 'Entregado' || pedido.estado === 'Cancelado');
+    var destSheet = esHistorial ? (sheetHistorial || sheetPedidos) : sheetPedidos;
+    var destInicio = (esHistorial && sheetHistorial) ? 2 : 6;
+
+    if (!eraNuevo && destSheet.getName() !== sheet.getName()) {
+      sheet.deleteRow(rowIndex);
+      sheet = destSheet;
+      filaInicio = destInicio;
+      rowIndex = -1;
+      eraNuevo = false;
+    } else if (eraNuevo) {
+      sheet = destSheet;
+      filaInicio = destInicio;
+    } else {
+      sheet = destSheet;
+      filaInicio = destInicio;
+    }
+
+    if (rowIndex === -1) {
+      var lastRow = sheet.getLastRow();
+      rowIndex = filaInicio;
+      while (rowIndex <= lastRow + 1) {
+        var val = sheet.getRange(rowIndex, 2).getValue();
+        if (!val || String(val).trim() === "") break;
+        rowIndex++;
+      }
+
+      if (!pedido.id || String(pedido.id).trim() === "") {
+        var maxId = 0;
+        var hojasId = [{ sh: sheetPedidos, inicio: 6 }];
+        if (sheetHistorial) hojasId.push({ sh: sheetHistorial, inicio: 2 });
+        for (var hi = 0; hi < hojasId.length; hi++) {
+          var hId = hojasId[hi];
+          var lrId = hId.sh.getLastRow();
+          if (lrId < hId.inicio) continue;
+          var valsId = hId.sh.getRange(hId.inicio, 2, lrId - hId.inicio + 1, 1).getValues();
+          valsId.forEach(function(r) {
+            var match = String(r[0]).match(/^PED-(\d+)$/);
+            if (match) maxId = Math.max(maxId, parseInt(match[1], 10));
+          });
+        }
+        pedido.id = "PED-" + ("00" + (maxId + 1)).slice(-3);
+      }
+    }
+
+    sheet.getRange(rowIndex, 2).setValue(pedido.id);
+    sheet.getRange(rowIndex, 3).setValue(pedido.cliente);
+    sheet.getRange(rowIndex, 4).setValue(pedido.telefono || "");
+    sheet.getRange(rowIndex, 5).setValue(pedido.producto);
+    sheet.getRange(rowIndex, 6).setValue(Number(pedido.cantidad));
+    sheet.getRange(rowIndex, 7).setValue(Number(pedido.monto));
+    sheet.getRange(rowIndex, 8).setValue(pedido.fechaPedido);
+    sheet.getRange(rowIndex, 9).setValue(pedido.fechaEntrega);
+    sheet.getRange(rowIndex, 10).setValue(pedido.estado);
+    sheet.getRange(rowIndex, 11).setValue(pedido.prioridad);
+    sheet.getRange(rowIndex, 12).setValue(pedido.notas || "");
+
+    crearEventoCalendario(pedido);
+
+    if (telefonoDestino) {
+      if (eraNuevo && estadoAnterior === '') {
+        enviarWhatsApp(telefonoDestino, mensajePedido(pedido, 'nuevo'));
+      } else if (pedido.estado !== estadoAnterior &&
+                 ['En Proceso', 'Entregado', 'Cancelado'].indexOf(pedido.estado) !== -1) {
+        enviarWhatsApp(telefonoDestino, mensajePedido(pedido, pedido.estado));
+      }
+    }
+    return "Pedido " + pedido.id + " guardado con éxito";
+  } catch(err) {
+    return "Error al guardar: " + err.message;
+  }
+}
+
+function eliminarPedido(id) {
+  try {
+    var ss = getSS();
+    var hojas = [{ nombre: 'Pedidos', inicio: 6 }, { nombre: 'Historial', inicio: 2 }];
+    for (var j = 0; j < hojas.length; j++) {
+      var sheet = ss.getSheetByName(hojas[j].nombre);
+      if (!sheet || sheet.getLastRow() < hojas[j].inicio) continue;
+      var inicio = hojas[j].inicio;
+      var values = sheet.getRange(inicio, 2, sheet.getLastRow() - inicio + 1, 1).getValues();
+      for (var i = 0; i < values.length; i++) {
+        if (String(values[i][0]).trim() === String(id).trim()) {
+          sheet.deleteRow(i + inicio);
+          return "Pedido " + id + " eliminado";
+        }
+      }
+    }
+    return "ID no encontrado";
+  } catch(e) {
+    return "Error al eliminar";
+  }
+}
+
+function crearEventoCalendario(pedido) {
+  try {
+    if (!pedido.fechaEntrega) return;
+    var cal = CalendarApp.getDefaultCalendar();
+    var partes = pedido.fechaEntrega.split('-');
+    var fechaEntrega = new Date(partes[0], partes[1] - 1, partes[2], 9, 0, 0);
+    var fechaFin = new Date(partes[0], partes[1] - 1, partes[2], 10, 0, 0);
+    
+    var titulo = "📦 Entrega: " + pedido.cliente + " (" + pedido.producto + ")";
+    var descripcion = "ID: " + pedido.id + "\nCliente: " + pedido.cliente + "\nProducto: " + pedido.producto +
+                      "\nMonto: $" + pedido.monto + "\nEstado: " + pedido.estado;
+    
+    var eventos = cal.getEventsForDay(fechaEntrega);
+    var actualizado = false;
+    
+    for (var i = 0; i < eventos.length; i++) {
+      if (eventos[i].getDescription().indexOf(pedido.id) !== -1) {
+        eventos[i].setTitle(titulo);
+        eventos[i].setDescription(descripcion);
+        eventos[i].setTime(fechaEntrega, fechaFin);
+        actualizado = true;
+        break;
+      }
+    }
+    if (!actualizado) {
+      cal.createEvent(titulo, fechaEntrega, fechaFin, { description: descripcion });
+    }
+  } catch(e) {
+    Logger.log('Error al sincronizar calendario: ' + e.message);
+  }
+}
+
+function sincronizarEventosCalendario() {
+  var pedidos = obtenerPedidos();
+  var count = 0;
+  pedidos.forEach(function(p) {
+    if (p.estado !== 'Entregado' && p.estado !== 'Cancelado' && p.fechaEntrega) {
+      crearEventoCalendario(p);
+      count++;
+    }
+  });
+  return count + " entregas sincronizadas con Google Calendar";
+}

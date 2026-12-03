@@ -1,0 +1,27 @@
+[
+  {
+    "telefono": "+56912345678",
+    "motivo": "nuevo",
+    "texto": "Hola Cliente WSP 👋\n✅ Recibimos tu pedido.\nPedido PED-004: Producto prueba x2\nTotal: $2.000\nEntrega: 2026-12-20\nTe avisaremos cuando esté listo. ¡Gracias!"
+  },
+  {
+    "telefono": "+56912345678",
+    "motivo": "En Proceso",
+    "texto": "Hola Cliente WSP 👋\n🔵 Tu pedido está en preparación.\nPedido PED-004: Producto prueba x2\nTotal: $2.000\nEntrega: 2026-12-20\nTe avisaremos cuando esté entregado."
+  },
+  {
+    "telefono": "56999247140",
+    "motivo": "nuevo",
+    "texto": "Hola b bgfb 👋\n✅ Recibimos tu pedido.\nPedido PED-018: ggdbgd x1\nTotal: $6.777\nEntrega: 2026-12-01\nTe avisaremos cuando esté listo. ¡Gracias!"
+  },
+  {
+    "telefono": "56999247140",
+    "motivo": "En Proceso",
+    "texto": "Hola b bgfb 👋\n🔵 Tu pedido está en preparación.\nPedido PED-018: ggdbgd x1\nTotal: $6.777\nEntrega: 2026-12-01\nTe avisaremos cuando esté entregado."
+  },
+  {
+    "telefono": "56999247140",
+    "motivo": "Entregado",
+    "texto": "Hola b bgfb 👋\n🟢 Tu pedido fue entregado.\nPedido PED-018: ggdbgd x1\nTotal: $6.777\nEntrega: 2026-12-01\n¡Gracias por confiar en nosotros!"
+  }
+]

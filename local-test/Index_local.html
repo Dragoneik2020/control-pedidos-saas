@@ -1,0 +1,774 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Pedidos</title>
+  
+  <!-- Manifiesto PWA integrado en Base64 para instalación en celular -->
+  <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjoiQ29udHJvbCBkZSBQZWRpZG9zIFJJTkNPTi1aIiwic2hvcnRfbmFtZSI6IlBlZGlkb3MiLCJzdGFydF91cmwiOiIuLyIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiMwOTA5MTYiLCJ0aGVtZV9jb2xvciI6IiM2MzY2ZjEifQ==">
+  <meta name="theme-color" content="#6366f1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #090d16; color: #f8fafc; min-height: 100vh; padding: 14px 12px 90px 12px; }
+    .bg-orb-1 { position: fixed; top: -80px; left: -60px; width: 250px; height: 250px; background: radial-gradient(circle, rgba(99, 102, 241, 0.4) 0%, rgba(0,0,0,0) 70%); border-radius: 50%; z-index: -1; pointer-events: none; }
+    .bg-orb-2 { position: fixed; bottom: 20px; right: -60px; width: 250px; height: 250px; background: radial-gradient(circle, rgba(236, 72, 153, 0.35) 0%, rgba(0,0,0,0) 70%); border-radius: 50%; z-index: -1; pointer-events: none; }
+    .container { max-width: 760px; margin: 0 auto; }
+    .glass { background: rgba(255, 255, 255, 0.07); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); }
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; margin-bottom: 16px; }
+    .header h1 { font-size: 1.15rem; font-weight: 700; }
+    .header p { font-size: 0.75rem; color: #94a3b8; }
+    .btn-sync { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399; padding: 6px 12px; border-radius: 50px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    @media (min-width: 600px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi-box { padding: 12px 14px; border-radius: 16px; }
+    .kpi-label { font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; font-weight: 600; }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 2px; color: #fff; }
+    .filter-bar { display: flex; gap: 8px; padding: 10px; margin-bottom: 14px; }
+    .glass-input, .glass-select { background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); color: #fff; border-radius: 12px; padding: 10px 12px; font-size: 0.9rem; width: 100%; outline: none; }
+    .glass-input::placeholder { color: #64748b; }
+    .glass-select option { background: #0f172a; color: #fff; }
+    .order-card { padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden; }
+    .order-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }
+    .order-card.alta::before { background: #f43f5e; }
+    .order-card.media::before { background: #f59e0b; }
+    .order-card.baja::before { background: #10b981; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .order-id { font-size: 0.7rem; font-weight: 700; background: rgba(255,255,255,0.1); padding: 2px 7px; border-radius: 6px; color: #c7d2fe; }
+    .client-name { font-size: 1rem; font-weight: 700; color: #fff; margin-left: 6px; }
+    .prod-line { font-size: 0.88rem; color: #cbd5e1; margin-bottom: 8px; }
+    .card-bottom { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; flex-wrap: wrap; gap: 6px; }
+    .price-tag { font-size: 0.95rem; font-weight: 700; color: #34d399; }
+    .card-actions { display: flex; gap: 6px; align-items: center; }
+    .btn-action { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 0.78rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+    .btn-wsp { background: rgba(34, 197, 94, 0.2); border-color: rgba(34, 197, 94, 0.4); color: #4ade80; font-weight: 600; }
+    .btn-delete { color: #f43f5e; background: rgba(244, 63, 94, 0.1); border-color: rgba(244, 63, 94, 0.25); }
+    .form-panel { padding: 18px; }
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 600px) { .form-grid { grid-template-columns: repeat(2, 1fr); } .span-2 { grid-column: span 2; } }
+    .field label { display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px; }
+    .btn-submit { width: 100%; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; border: none; padding: 12px; border-radius: 14px; font-size: 0.95rem; font-weight: 700; cursor: pointer; margin-top: 6px; }
+    
+    /* Estilos del Calendario */
+    .cal-panel { padding: 14px; }
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .cal-nav-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 5px 10px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-day-name { text-align: center; font-size: 0.7rem; font-weight: 700; color: #94a3b8; padding-bottom: 6px; }
+    .cal-cell { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; min-height: 65px; padding: 3px; font-size: 0.65rem; overflow: hidden; }
+    .cal-cell.today { border: 1.5px solid #818cf8; background: rgba(99, 102, 241, 0.15); }
+    .cal-cell.other { opacity: 0.25; }
+    .cal-event { background: #6366f1; color: #fff; font-size: 0.58rem; padding: 2px 4px; border-radius: 4px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 600; }
+    .cal-event.urg { background: #f43f5e; }
+
+    /* Dock Inferior */
+    .bottom-dock { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 420px; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 50px; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; z-index: 999; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .dock-item { background: none; border: none; color: #94a3b8; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.65rem; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+    .dock-item.active { color: #fff; }
+    .dock-item i { font-size: 1.05rem; }
+    .dock-fab { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #ec4899); border: none; color: #fff; font-size: 1.15rem; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-top: -12px; box-shadow: 0 5px 15px rgba(236,72,153,0.4); }
+    .toast-box { position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-100px); background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 10px 18px; border-radius: 50px; font-size: 0.85rem; font-weight: 600; z-index: 2000; transition: transform 0.3s ease; white-space: nowrap; }
+    .toast-box.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div class="bg-orb-1"></div>
+  <div class="bg-orb-2"></div>
+  <div id="toast" class="toast-box">Listo</div>
+
+  <div class="container">
+    <div class="glass header">
+      <div>
+        <h1>Control de Pedidos</h1>
+        <p>Panel & Agenda</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-sync" onclick="verSeccion('config')" title="Configuración"><i class="fa-solid fa-gear"></i></button>
+        <button class="btn-sync" onclick="sincronizar()"><i class="fa-brands fa-google"></i> Sync</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="glass kpi-box"><div class="kpi-label">Pedidos</div><div class="kpi-val" id="kpi-total">0</div></div>
+      <div class="glass kpi-box"><div class="kpi-label">Activos</div><div class="kpi-val" id="kpi-activos">0</div></div>
+      <div class="glass kpi-box"><div class="kpi-label">Listos</div><div class="kpi-val" id="kpi-listos">0</div></div>
+      <div class="glass kpi-box"><div class="kpi-label">Ingresos</div><div class="kpi-val" id="kpi-ingresos">$0</div></div>
+    </div>
+
+    <!-- SECCIÓN: PEDIDOS ACTIVOS -->
+    <div id="sec-pedidos">
+      <div class="glass filter-bar">
+        <input type="text" class="glass-input" id="buscador" placeholder="🔍 Buscar activos..." onkeyup="filtrar()" style="flex:2;">
+        <select class="glass-select" id="filtro-estado" onchange="filtrar()" style="flex:1;">
+          <option value="">Todos</option>
+          <option value="Pendiente" id="opt-filtro-pendiente">Pendiente</option>
+          <option value="En Proceso" id="opt-filtro-proceso">En Proceso</option>
+        </select>
+      </div>
+      <div id="lista-cards">
+        <div class="glass" style="padding:24px; text-align:center; color:#94a3b8;"><i class="fa-solid fa-spinner fa-spin"></i> Cargando pedidos...</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: HISTORIAL DE PEDIDOS -->
+    <div id="sec-historial" style="display: none;">
+      <div class="glass filter-bar">
+        <input type="text" class="glass-input" id="buscador-historial" placeholder="🔍 Buscar en historial..." onkeyup="filtrarHistorial()" style="flex:2;">
+        <select class="glass-select" id="filtro-estado-historial" onchange="filtrarHistorial()" style="flex:1;">
+          <option value="">Todos</option>
+          <option value="Entregado" id="opt-filtro-entregado">Entregado</option>
+          <option value="Cancelado" id="opt-filtro-cancelado">Cancelado</option>
+        </select>
+        <button type="button" class="btn-action" onclick="recargarHistorial()" title="Recargar historial"><i class="fa-solid fa-rotate"></i></button>
+      </div>
+      <div id="lista-historial-cards">
+        <div class="glass" style="padding:24px; text-align:center; color:#94a3b8;">No hay historial registrado</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: FORMULARIO -->
+    <div id="sec-form" style="display: none;">
+      <div class="glass form-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h2 id="form-titulo" style="font-size:1.1rem; color:#c7d2fe;">Nuevo Pedido</h2>
+          <button onclick="verSeccion('pedidos')" style="background:rgba(255,255,255,0.1); border:none; color:#cbd5e1; padding:5px 10px; border-radius:8px; cursor:pointer;">Cancelar</button>
+        </div>
+        <input type="hidden" id="pedido-id">
+        <div class="form-grid">
+          <div class="field"><label>Cliente *</label><input type="text" class="glass-input" id="cliente" placeholder="Nombre cliente"></div>
+          <div class="field"><label>WhatsApp / Teléfono</label><input type="text" class="glass-input" id="telefono" placeholder="+569..."></div>
+          <div class="field span-2"><label>Producto *</label><input type="text" class="glass-input" id="producto" placeholder="Descripción del producto"></div>
+          <div class="field"><label>Cantidad</label><input type="number" class="glass-input" id="cantidad" value="1" min="1"></div>
+          <div class="field"><label>Monto ($)</label><input type="number" class="glass-input" id="monto" value="0" min="0"></div>
+          <div class="field"><label>Fecha Pedido</label><input type="date" class="glass-input" id="fechaPedido"></div>
+          <div class="field"><label>Fecha Entrega *</label><input type="date" class="glass-input" id="fechaEntrega"></div>
+          <div class="field">
+            <label>Estado</label>
+            <select class="glass-select" id="estado">
+              <option value="Pendiente" id="opt-form-pendiente">🟡 Pendiente</option>
+              <option value="En Proceso" id="opt-form-proceso">🔵 En Proceso</option>
+              <option value="Entregado" id="opt-form-entregado">🟢 Entregado</option>
+              <option value="Cancelado" id="opt-form-cancelado">🔴 Cancelado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Prioridad</label>
+            <select class="glass-select" id="prioridad">
+              <option value="Baja">Baja</option>
+              <option value="Media" selected>Media</option>
+              <option value="Alta">Alta 🔥</option>
+            </select>
+          </div>
+          <div class="field span-2"><label>Notas</label><textarea class="glass-input" id="notas" rows="2" placeholder="Observaciones..."></textarea></div>
+          <div class="span-2"><button class="btn-submit" id="btn-guardar" onclick="guardar()">Guardar Pedido</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: CALENDARIO -->
+    <div id="sec-calendario" style="display: none;">
+      <div class="glass cal-panel">
+        <div class="cal-header">
+          <h2 id="mes-titulo" style="font-size:1rem; color:#c7d2fe;"></h2>
+          <div style="display:flex; gap:4px;">
+            <button class="cal-nav-btn" onclick="moverMes(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+            <button class="cal-nav-btn" onclick="irHoy()">Hoy</button>
+            <button class="cal-nav-btn" onclick="moverMes(1)"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+        </div>
+        <div class="cal-grid">
+          <div class="cal-day-name">L</div><div class="cal-day-name">M</div><div class="cal-day-name">X</div><div class="cal-day-name">J</div><div class="cal-day-name">V</div><div class="cal-day-name">S</div><div class="cal-day-name">D</div>
+        </div>
+        <div class="cal-grid" id="cal-dias" style="margin-top: 4px;"></div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: CONFIGURACIÓN -->
+    <div id="sec-config" style="display: none;">
+      <div class="glass form-panel" style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h2 style="font-size:1.1rem; color:#c7d2fe;"><i class="fa-solid fa-gear"></i> Configuración</h2>
+          <button onclick="verSeccion('pedidos')" style="background:rgba(255,255,255,0.1); border:none; color:#cbd5e1; padding:5px 10px; border-radius:8px; cursor:pointer;">Volver</button>
+        </div>
+
+        <h3 style="font-size:0.9rem; color:#e2e8f0; margin:10px 0 8px;">Nombres de estados</h3>
+        <div class="form-grid">
+          <div class="field"><label>Pendiente (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-pendiente"></div>
+          <div class="field"><label>En Proceso (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-proceso"></div>
+          <div class="field"><label>Entregado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-entregado"></div>
+          <div class="field"><label>Cancelado (etiqueta)</label><input type="text" class="glass-input" id="cfg-est-cancelado"></div>
+        </div>
+        <p style="font-size:0.72rem; color:#94a3b8; margin-top:6px;">Los valores internos se mantienen para compatibilidad con la hoja; aquí cambias la etiqueta visible y los mensajes.</p>
+
+        <h3 style="font-size:0.9rem; color:#e2e8f0; margin:16px 0 8px;">Mensajes automáticos WhatsApp</h3>
+        <div class="form-grid">
+          <div class="field span-2"><label>Mensaje: pedido nuevo</label><textarea class="glass-input" id="cfg-msg-nuevo" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: En Proceso</label><textarea class="glass-input" id="cfg-msg-proceso" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: Entregado</label><textarea class="glass-input" id="cfg-msg-entregado" rows="3" style="resize:vertical;"></textarea></div>
+          <div class="field span-2"><label>Mensaje: Cancelado</label><textarea class="glass-input" id="cfg-msg-cancelado" rows="3" style="resize:vertical;"></textarea></div>
+        </div>
+        <p style="font-size:0.72rem; color:#94a3b8; margin-top:6px;">Variables: <code>{cliente}</code>, <code>{id}</code>, <code>{producto}</code>, <code>{cantidad}</code>, <code>{total}</code>, <code>{entrega}</code>.</p>
+
+        <h3 style="font-size:0.9rem; color:#e2e8f0; margin:16px 0 8px;">OpenWA</h3>
+        <div class="form-grid">
+          <div class="field span-2"><label>URL base</label><input type="text" class="glass-input" id="cfg-openwa-url" placeholder="http://..."></div>
+          <div class="field"><label>Session / nombre</label><input type="text" class="glass-input" id="cfg-openwa-session" placeholder="pedidos"></div>
+          <div class="field"><label>API Key (dejar vacío para no cambiar)</label><input type="password" class="glass-input" id="cfg-openwa-apikey" placeholder="••••••••"></div>
+        </div>
+        <p id="cfg-openwa-estado" style="font-size:0.72rem; color:#94a3b8; margin-top:6px;"></p>
+
+        <button class="btn-submit" id="btn-guardar-cfg" onclick="guardarConfiguracionUI()"><i class="fa-solid fa-floppy-disk"></i> Guardar configuración</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dock Inferior -->
+  <div class="bottom-dock">
+    <button class="dock-item active" id="nav-pedidos" onclick="verSeccion('pedidos')"><i class="fa-solid fa-layer-group"></i><span>Activos</span></button>
+    <button class="dock-item" id="nav-historial" onclick="verSeccion('historial')"><i class="fa-solid fa-box-archive"></i><span>Historial</span></button>
+    <button class="dock-fab" onclick="abrirNuevo()"><i class="fa-solid fa-plus"></i></button>
+    <button class="dock-item" id="nav-calendario" onclick="verSeccion('calendario')"><i class="fa-solid fa-calendar-days"></i><span>Agenda</span></button>
+  </div>
+
+  <script src="mock.js"></script>
+  <script>
+    let pedidosData = [];
+    let historialData = [];
+    let fechaCal = new Date();
+    let appConfig = configDefectoUI();
+
+    window.onerror = function(msg, fuente, linea, columna, error) {
+      console.error('Error JS en la interfaz:', msg, 'línea', linea);
+      notificar('⚠️ Error en la interfaz: ' + msg);
+      return false;
+    };
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function montoTotal(p) {
+      return (parseFloat(p.monto) || 0) * (parseFloat(p.cantidad) || 1);
+    }
+
+    function etiquetaEstado(k) {
+      return (appConfig.estados && appConfig.estados[k] && appConfig.estados[k].label) || k;
+    }
+
+    function aplicarEtiquetasEstados() {
+      var m = {
+        'opt-filtro-pendiente': ['Pendiente', ''], 'opt-filtro-proceso': ['En Proceso', ''],
+        'opt-filtro-entregado': ['Entregado', ''], 'opt-filtro-cancelado': ['Cancelado', ''],
+        'opt-form-pendiente': ['Pendiente', '🟡 '], 'opt-form-proceso': ['En Proceso', '🔵 '],
+        'opt-form-entregado': ['Entregado', '🟢 '], 'opt-form-cancelado': ['Cancelado', '🔴 ']
+      };
+      Object.keys(m).forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = m[id][1] + etiquetaEstado(m[id][0]);
+      });
+      if (pedidosData.length) {
+        filtrar();
+        var secHist = document.getElementById('sec-historial');
+        if (secHist && secHist.style.display !== 'none') filtrarHistorial();
+      }
+    }
+
+    function cargarConfigSilencioso() {
+      google.script.run.withSuccessHandler(function(cfg) {
+        if (cfg) { appConfig = cfg; aplicarEtiquetasEstados(); }
+      }).withFailureHandler(function() {}).obtenerConfiguracion();
+    }
+
+    window.onload = function() {
+      cargarPedidos();
+      cargarHistorial();
+      cargarConfigSilencioso();
+      document.getElementById('fechaPedido').valueAsDate = new Date();
+    };
+
+    function notificar(txt) {
+      const t = document.getElementById('toast');
+      t.innerText = txt;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function verSeccion(sec) {
+      document.getElementById('sec-pedidos').style.display = (sec === 'pedidos') ? 'block' : 'none';
+      document.getElementById('sec-historial').style.display = (sec === 'historial') ? 'block' : 'none';
+      document.getElementById('sec-form').style.display = (sec === 'form') ? 'block' : 'none';
+      document.getElementById('sec-calendario').style.display = (sec === 'calendario') ? 'block' : 'none';
+      document.getElementById('sec-config').style.display = (sec === 'config') ? 'block' : 'none';
+
+      document.getElementById('nav-pedidos').classList.toggle('active', sec === 'pedidos');
+      document.getElementById('nav-historial').classList.toggle('active', sec === 'historial');
+      document.getElementById('nav-calendario').classList.toggle('active', sec === 'calendario');
+
+      if (sec === 'calendario') dibujarCalendario();
+      if (sec === 'historial') pintarPedidos(historialData, 'lista-historial-cards', 'No hay pedidos en el historial');
+      if (sec === 'config') cargarConfiguracionUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function abrirNuevo() {
+      document.getElementById('pedido-id').value = '';
+      document.getElementById('cliente').value = '';
+      document.getElementById('telefono').value = '';
+      document.getElementById('producto').value = '';
+      document.getElementById('cantidad').value = '1';
+      document.getElementById('monto').value = '0';
+      document.getElementById('fechaPedido').valueAsDate = new Date();
+      document.getElementById('fechaEntrega').value = '';
+      document.getElementById('estado').value = 'Pendiente';
+      document.getElementById('prioridad').value = 'Media';
+      document.getElementById('notas').value = '';
+      document.getElementById('form-titulo').innerText = 'Nuevo Pedido';
+      verSeccion('form');
+    }
+
+    function cargarPedidos() {
+      let respuestaRecibida = false;
+      let seguridadTimer = setTimeout(() => {
+        if (!respuestaRecibida) {
+          document.getElementById('lista-cards').innerHTML = `
+            <div class="glass" style="padding:24px; text-align:center; color:#f43f5e;">
+              <p style="margin-bottom:10px;">⚠️ La carga está tardando demasiado.</p>
+              <button onclick="cargarPedidos()" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.3); color:#fff; padding:8px 16px; border-radius:10px; cursor:pointer; font-weight:600;">🔄 Reintentar</button>
+            </div>`;
+        }
+      }, 5000);
+
+      google.script.run.withSuccessHandler(function(data) {
+        respuestaRecibida = true;
+        clearTimeout(seguridadTimer);
+        try {
+          var respuesta = data;
+          if (respuesta === null || respuesta === undefined) {
+            console.warn('obtenerPedidos devolvió null; se interpreta como lista vacía');
+            respuesta = [];
+          }
+          if (typeof respuesta === 'string') {
+            try { respuesta = JSON.parse(respuesta); } catch (e) {}
+          }
+          if (respuesta && !Array.isArray(respuesta)) {
+            if (Array.isArray(respuesta.pedidos)) respuesta = respuesta.pedidos;
+            else if (Array.isArray(respuesta.data)) respuesta = respuesta.data;
+          }
+          if (!Array.isArray(respuesta)) {
+            console.error('Respuesta inesperada del servidor:', data);
+            notificar('⚠️ Respuesta del servidor: ' + String(data));
+            document.getElementById('lista-cards').innerHTML = `<div class="glass" style="padding:20px; text-align:center; color:#f43f5e;">Formato inesperado: ${esc(String(data))}</div>`;
+            return;
+          }
+          pedidosData = respuesta;
+          actualizarKPIs(pedidosData);
+          let activos = pedidosData.filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado');
+          pintarPedidos(activos, 'lista-cards', 'No hay pedidos activos');
+        } catch (e) {
+          console.error('Error al procesar respuesta:', e);
+          notificar('⚠️ Error al procesar datos: ' + (e && e.message ? e.message : String(e)));
+        }
+      }).withFailureHandler(function(err) {
+        respuestaRecibida = true;
+        clearTimeout(seguridadTimer);
+        var detalle = err && err.message ? err.message : String(err || 'Error desconocido');
+        console.error('Error del servidor:', detalle);
+        notificar('⚠️ Error al conectar con Sheets: ' + detalle);
+        document.getElementById('lista-cards').innerHTML = `<div class="glass" style="padding:20px; text-align:center; color:#f43f5e;">Error al cargar datos: ${esc(detalle)}</div>`;
+      }).obtenerPedidos();
+    }
+
+    function cargarHistorial() {
+      google.script.run.withSuccessHandler(function(data) {
+        var respuesta = data;
+        if (respuesta === null || respuesta === undefined) respuesta = [];
+        if (typeof respuesta === 'string') {
+          try { respuesta = JSON.parse(respuesta); } catch (e) {}
+        }
+        if (respuesta && !Array.isArray(respuesta)) {
+          if (Array.isArray(respuesta.historial)) respuesta = respuesta.historial;
+          else if (Array.isArray(respuesta.data)) respuesta = respuesta.data;
+        }
+        if (!Array.isArray(respuesta)) {
+          console.error('Historial inesperado del servidor:', data);
+          respuesta = [];
+        }
+        historialData = respuesta;
+        actualizarKPIs(pedidosData);
+        pintarPedidos(historialData, 'lista-historial-cards', 'No hay pedidos en el historial');
+      }).withFailureHandler(function(err) {
+        var detalle = err && err.message ? err.message : String(err || 'Error desconocido');
+        console.error('Error al cargar Historial:', detalle);
+        document.getElementById('lista-historial-cards').innerHTML =
+          `<div class="glass" style="padding:20px; text-align:center; color:#f43f5e;">Error al cargar historial: ${esc(detalle)}<br><br><button class="btn-action" onclick="recargarHistorial()">Reintentar</button></div>`;
+      }).obtenerHistorial();
+    }
+
+    function recargarHistorial() {
+      document.getElementById('lista-historial-cards').innerHTML =
+        '<div class="glass" style="padding:20px; text-align:center; color:#94a3b8;">Cargando historial...</div>';
+      cargarHistorial();
+    }
+
+    function actualizarKPIs(data) {
+      const vistos = {};
+      const todos = (data || []).concat(historialData || []).filter(function(p) {
+        let id = String((p && p.id) || '');
+        if (!id || vistos[id]) return false;
+        vistos[id] = true;
+        return true;
+      });
+      document.getElementById('kpi-total').innerText = todos.length;
+      document.getElementById('kpi-activos').innerText = (data || []).filter(p => p.estado === 'Pendiente' || p.estado === 'En Proceso').length;
+      document.getElementById('kpi-listos').innerText = todos.filter(p => p.estado === 'Entregado').length;
+      let suma = todos.reduce((acc, p) => acc + (p.estado === 'Entregado' ? montoTotal(p) : 0), 0);
+      document.getElementById('kpi-ingresos').innerText = '$' + suma.toLocaleString('es-CL');
+    }
+
+    function buscarPedido(id) {
+      return pedidosData.find(x => x.id === id) || historialData.find(x => x.id === id) || null;
+    }
+
+    function valorFechaEntrega(p) {
+      if (!p.fechaEntrega) return 99999999999999;
+      let t = Date.parse(p.fechaEntrega);
+      return isNaN(t) ? 99999999999999 : t;
+    }
+
+    function pintarPedidos(lista, idContenedor, mensajeVacio) {
+      const box = document.getElementById(idContenedor);
+      box.innerHTML = '';
+
+      // Activos: entrega más próxima primero. Historial: la más reciente primero.
+      const masRecientePrimero = (idContenedor === 'lista-historial-cards');
+      lista = lista.slice().sort(function(a, b) {
+        let va = valorFechaEntrega(a);
+        let vb = valorFechaEntrega(b);
+        let diff = masRecientePrimero ? vb - va : va - vb;
+        return diff !== 0 ? diff : String(a.id || '').localeCompare(String(b.id || ''));
+      });
+
+      if (lista.length === 0) {
+        box.innerHTML = `<div class="glass" style="padding:20px; text-align:center; color:#94a3b8;">${esc(mensajeVacio)}</div>`;
+        return;
+      }
+
+      lista.forEach(p => {
+        let pClass = p.prioridad === 'Alta' ? 'alta' : (p.prioridad === 'Baja' ? 'baja' : 'media');
+        let pid = esc(p.id);
+        let numWsp = String(p.telefono || '').replace(/[^0-9]/g, '');
+        if (numWsp.length === 9 && numWsp.charAt(0) !== '0') numWsp = '56' + numWsp;
+        else if (numWsp.length === 10 && numWsp.charAt(0) === '0') numWsp = '56' + numWsp.substring(1);
+        let wspBtn = numWsp ? `<a href="https://wa.me/${numWsp}" target="_blank" class="btn-action btn-wsp" title="Abrir WhatsApp"><i class="fa-brands fa-whatsapp"></i> WSP</a>` : '';
+
+        box.innerHTML += `
+          <div class="glass order-card ${pClass}">
+            <div class="card-top">
+              <div>
+                <span class="order-id">${pid}</span>
+                <span class="client-name">${esc(p.cliente)}</span>
+              </div>
+              <select class="glass-select" onchange="cambiarEstadoRapido('${pid}', this.value)" style="width: auto; padding: 4px 10px; font-size: 0.72rem; border-radius: 50px;">
+                <option value="Pendiente" ${p.estado==='Pendiente'?'selected':''}>🟡 ${esc(etiquetaEstado('Pendiente'))}</option>
+                <option value="En Proceso" ${p.estado==='En Proceso'?'selected':''}>🔵 ${esc(etiquetaEstado('En Proceso'))}</option>
+                <option value="Entregado" ${p.estado==='Entregado'?'selected':''}>🟢 ${esc(etiquetaEstado('Entregado'))}</option>
+                <option value="Cancelado" ${p.estado==='Cancelado'?'selected':''}>🔴 ${esc(etiquetaEstado('Cancelado'))}</option>
+              </select>
+            </div>
+            <div class="prod-line">${esc(p.producto)} (x${esc(p.cantidad)})</div>
+            <div class="card-bottom">
+              <span>📅 ${esc(p.fechaEntrega)}</span>
+              <span class="price-tag">$${montoTotal(p).toLocaleString('es-CL')}</span>
+              <div class="card-actions">
+                ${wspBtn}
+                <button class="btn-action" onclick="editarPedido('${pid}')"><i class="fa-solid fa-pen"></i></button>
+                <button class="btn-action btn-delete" onclick="borrarPedido('${pid}')"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function cambiarEstadoRapido(id, nuevoEstado) {
+      let p = buscarPedido(id);
+      if (!p) return;
+      let estadoAnterior = p.estado;
+      p.estado = nuevoEstado;
+      notificar('⏳ Actualizando estado...');
+      google.script.run.withSuccessHandler(function(msg) {
+        notificar('✅ Estado actualizado');
+        cargarPedidos();
+        cargarHistorial();
+      }).withFailureHandler(function(err) {
+        p.estado = estadoAnterior;
+        cargarPedidos();
+        cargarHistorial();
+        notificar('❌ Error al actualizar estado');
+      }).guardarPedido(p);
+    }
+
+    function filtrar() {
+      let q = document.getElementById('buscador').value.toLowerCase();
+      let est = document.getElementById('filtro-estado').value;
+      let activos = pedidosData.filter(p => p.estado !== 'Entregado' && p.estado !== 'Cancelado');
+      let res = activos.filter(p => {
+        let mTxt = String(p.cliente || '').toLowerCase().includes(q) || String(p.producto || '').toLowerCase().includes(q) || String(p.id || '').toLowerCase().includes(q);
+        let mEst = est === '' || p.estado === est;
+        return mTxt && mEst;
+      });
+      pintarPedidos(res, 'lista-cards', 'No hay pedidos activos');
+    }
+
+    function filtrarHistorial() {
+      let q = document.getElementById('buscador-historial').value.toLowerCase();
+      let est = document.getElementById('filtro-estado-historial').value;
+      let historicos = historialData;
+      let res = historicos.filter(p => {
+        let mTxt = String(p.cliente || '').toLowerCase().includes(q) || String(p.producto || '').toLowerCase().includes(q) || String(p.id || '').toLowerCase().includes(q);
+        let mEst = est === '' || p.estado === est;
+        return mTxt && mEst;
+      });
+      pintarPedidos(res, 'lista-historial-cards', 'No hay pedidos en el historial');
+    }
+
+    function editarPedido(id) {
+      let p = buscarPedido(id);
+      if (!p) return;
+      document.getElementById('pedido-id').value = p.id;
+      document.getElementById('cliente').value = p.cliente;
+      document.getElementById('telefono').value = p.telefono || '';
+      document.getElementById('producto').value = p.producto;
+      document.getElementById('cantidad').value = p.cantidad;
+      document.getElementById('monto').value = p.monto;
+      document.getElementById('fechaPedido').value = p.fechaPedido;
+      document.getElementById('fechaEntrega').value = p.fechaEntrega;
+      document.getElementById('estado').value = p.estado;
+      document.getElementById('prioridad').value = p.prioridad;
+      document.getElementById('notas').value = p.notas;
+      document.getElementById('form-titulo').innerText = 'Editando ' + p.id;
+      verSeccion('form');
+    }
+
+    function borrarPedido(id) {
+      if (confirm("¿Estás seguro de eliminar el pedido " + id + "?")) {
+        notificar('⏳ Eliminando...');
+        google.script.run.withSuccessHandler(function(res) {
+          notificar('✅ ' + res);
+          cargarPedidos();
+          cargarHistorial();
+        }).withFailureHandler(function(err) {
+          notificar('❌ Error al eliminar');
+        }).eliminarPedido(id);
+      }
+    }
+
+    function guardar() {
+      let btn = document.getElementById('btn-guardar');
+      let p = {
+        id: document.getElementById('pedido-id').value,
+        cliente: document.getElementById('cliente').value.trim(),
+        telefono: document.getElementById('telefono').value.trim(),
+        producto: document.getElementById('producto').value.trim(),
+        cantidad: document.getElementById('cantidad').value,
+        monto: document.getElementById('monto').value,
+        fechaPedido: document.getElementById('fechaPedido').value,
+        fechaEntrega: document.getElementById('fechaEntrega').value,
+        estado: document.getElementById('estado').value,
+        prioridad: document.getElementById('prioridad').value,
+        notas: document.getElementById('notas').value.trim()
+      };
+
+      if (!p.cliente || !p.producto || !p.fechaEntrega) {
+        notificar('⚠️ Faltan campos obligatorios');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = 'Guardando...';
+
+      google.script.run.withSuccessHandler(function(msg) {
+        btn.disabled = false;
+        btn.innerText = 'Guardar Pedido';
+        notificar('✅ ' + msg);
+        cargarPedidos();
+        cargarHistorial();
+        verSeccion('pedidos');
+      }).withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerText = 'Guardar Pedido';
+        notificar('❌ Error al guardar');
+      }).guardarPedido(p);
+    }
+
+    function sincronizar() {
+      notificar('⏳ Sincronizando calendario...');
+      google.script.run.withSuccessHandler(function(res) {
+        notificar('✅ ' + res);
+      }).withFailureHandler(function(err) {
+        notificar('❌ Error de sync');
+      }).sincronizarEventosCalendario();
+    }
+
+    function moverMes(dir) {
+      fechaCal.setDate(1);
+      fechaCal.setMonth(fechaCal.getMonth() + dir);
+      dibujarCalendario();
+    }
+
+    function irHoy() {
+      fechaCal = new Date();
+      dibujarCalendario();
+    }
+
+    function dibujarCalendario() {
+      let y = fechaCal.getFullYear();
+      let m = fechaCal.getMonth();
+      let hoyDate = new Date();
+      const hoy = `${hoyDate.getFullYear()}-${String(hoyDate.getMonth() + 1).padStart(2, '0')}-${String(hoyDate.getDate()).padStart(2, '0')}`;
+      const meses = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+      document.getElementById('mes-titulo').innerText = meses[m] + ' ' + y;
+
+      let pDia = new Date(y, m, 1);
+      let uDia = new Date(y, m + 1, 0);
+      let inicio = pDia.getDay() - 1;
+      if (inicio === -1) inicio = 6;
+
+      let total = uDia.getDate();
+      let cont = document.getElementById('cal-dias');
+      cont.innerHTML = '';
+
+      let prevDias = new Date(y, m, 0).getDate();
+      for (let i = inicio - 1; i >= 0; i--) {
+        cont.innerHTML += `<div class="cal-cell other"><strong>${prevDias - i}</strong></div>`;
+      }
+
+      let pedidosValidos = pedidosData || [];
+      for (let d = 1; d <= total; d++) {
+        let fStr = `${y}-${("0"+(m+1)).slice(-2)}-${("0"+d).slice(-2)}`;
+        let isHoy = (fStr === hoy) ? 'today' : '';
+        let delDia = pedidosValidos.filter(x => x.fechaEntrega === fStr);
+        let evs = '';
+        delDia.forEach(x => {
+          let urg = (x.prioridad === 'Alta' && x.estado !== 'Entregado') ? 'urg' : '';
+          evs += `<div class="cal-event ${urg}" onclick="editarPedido('${esc(x.id)}')" title="${esc(x.cliente)}">${esc(x.cliente)}</div>`;
+        });
+        cont.innerHTML += `<div class="cal-cell ${isHoy}"><strong>${d}</strong>${evs}</div>`;
+      }
+
+      let celdas = inicio + total;
+      let resto = (celdas % 7 === 0) ? 0 : 7 - (celdas % 7);
+      for (let i = 1; i <= resto; i++) {
+        cont.innerHTML += `<div class="cal-cell other"><strong>${i}</strong></div>`;
+      }
+    }
+
+    function configDefectoUI() {
+      return {
+        estados: {
+          'Pendiente': { label: 'Pendiente' },
+          'En Proceso': { label: 'En Proceso' },
+          'Entregado': { label: 'Entregado' },
+          'Cancelado': { label: 'Cancelado' }
+        },
+        mensajes: {
+          'nuevo': 'Hola {cliente} 👋\n✅ Recibimos tu pedido.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté listo. ¡Gracias!',
+          'En Proceso': 'Hola {cliente} 👋\n🔵 Tu pedido está en preparación.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nTe avisaremos cuando esté entregado.',
+          'Entregado': 'Hola {cliente} 👋\n🟢 Tu pedido fue entregado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\n¡Gracias por confiar en nosotros!',
+          'Cancelado': 'Hola {cliente} 👋\n🔴 Tu pedido fue cancelado.\nPedido {id}: {producto} x{cantidad}\nTotal: ${total}\nEntrega: {entrega}\nSi crees que es un error, escríbenos.'
+        },
+        openwa: { baseUrl: '', session: 'pedidos', apiKeySet: false, apiKeyMask: '' }
+      };
+    }
+
+    function llenarConfiguracionUI(cfg) {
+      cfg = cfg || configDefectoUI();
+      appConfig = cfg;
+      aplicarEtiquetasEstados();
+      document.getElementById('cfg-est-pendiente').value = (cfg.estados.Pendiente && cfg.estados.Pendiente.label) || 'Pendiente';
+      document.getElementById('cfg-est-proceso').value = (cfg.estados['En Proceso'] && cfg.estados['En Proceso'].label) || 'En Proceso';
+      document.getElementById('cfg-est-entregado').value = (cfg.estados.Entregado && cfg.estados.Entregado.label) || 'Entregado';
+      document.getElementById('cfg-est-cancelado').value = (cfg.estados.Cancelado && cfg.estados.Cancelado.label) || 'Cancelado';
+      document.getElementById('cfg-msg-nuevo').value = cfg.mensajes.nuevo || '';
+      document.getElementById('cfg-msg-proceso').value = cfg.mensajes['En Proceso'] || '';
+      document.getElementById('cfg-msg-entregado').value = cfg.mensajes.Entregado || '';
+      document.getElementById('cfg-msg-cancelado').value = cfg.mensajes.Cancelado || '';
+      document.getElementById('cfg-openwa-url').value = (cfg.openwa && cfg.openwa.baseUrl) || '';
+      document.getElementById('cfg-openwa-session').value = (cfg.openwa && cfg.openwa.session) || 'pedidos';
+      document.getElementById('cfg-openwa-apikey').value = '';
+      document.getElementById('cfg-openwa-estado').innerText = cfg.openwa && cfg.openwa.apiKeySet
+        ? ('API Key configurada: ' + (cfg.openwa.apiKeyMask || '••••'))
+        : 'No hay API Key configurada.';
+    }
+
+    function cargarConfiguracionUI() {
+      notificar('⏳ Cargando configuración...');
+      google.script.run.withSuccessHandler(function(cfg) {
+        llenarConfiguracionUI(cfg || configDefectoUI());
+        notificar('✅ Configuración cargada');
+      }).withFailureHandler(function(err) {
+        console.error('Error cargando config:', err);
+        llenarConfiguracionUI(configDefectoUI());
+        notificar('⚠️ No se pudo cargar configuración');
+      }).obtenerConfiguracion();
+    }
+
+    function guardarConfiguracionUI() {
+      var btn = document.getElementById('btn-guardar-cfg');
+      btn.disabled = true;
+      btn.innerText = 'Guardando...';
+      var cfg = {
+        estados: {
+          'Pendiente': { label: document.getElementById('cfg-est-pendiente').value.trim() || 'Pendiente' },
+          'En Proceso': { label: document.getElementById('cfg-est-proceso').value.trim() || 'En Proceso' },
+          'Entregado': { label: document.getElementById('cfg-est-entregado').value.trim() || 'Entregado' },
+          'Cancelado': { label: document.getElementById('cfg-est-cancelado').value.trim() || 'Cancelado' }
+        },
+        mensajes: {
+          'nuevo': document.getElementById('cfg-msg-nuevo').value,
+          'En Proceso': document.getElementById('cfg-msg-proceso').value,
+          'Entregado': document.getElementById('cfg-msg-entregado').value,
+          'Cancelado': document.getElementById('cfg-msg-cancelado').value
+        },
+        openwa: {
+          baseUrl: document.getElementById('cfg-openwa-url').value.trim(),
+          session: document.getElementById('cfg-openwa-session').value.trim() || 'pedidos',
+          apiKey: document.getElementById('cfg-openwa-apikey').value.trim()
+        }
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar configuración';
+        if (res && res.ok) {
+          llenarConfiguracionUI(res.config || cfg);
+          notificar('✅ Configuración guardada');
+        } else {
+          notificar('⚠️ ' + (res && res.mensaje ? res.mensaje : 'No se pudo guardar'));
+        }
+      }).withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar configuración';
+        notificar('❌ Error al guardar configuración');
+        console.error(err);
+      }).guardarConfiguracion(cfg);
+    }
+  </script>
+</body>
+</html>
+
+

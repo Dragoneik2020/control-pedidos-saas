@@ -1,0 +1,67 @@
+[
+  {
+    "id": "PED-001",
+    "cliente": "CAP VALENZUELA",
+    "telefono": "944154621",
+    "producto": "Plaquitas",
+    "cantidad": 3,
+    "monto": 4000,
+    "fechaPedido": "2026-11-30",
+    "fechaEntrega": "2026-11-30",
+    "estado": "Entregado",
+    "prioridad": "Alta",
+    "notas": "mando foto al wsp"
+  },
+  {
+    "id": "PED-026",
+    "cliente": "PRUEBA",
+    "telefono": "56972969660",
+    "producto": "PRUEBA",
+    "cantidad": 1,
+    "monto": 1,
+    "fechaPedido": "2026-12-01",
+    "fechaEntrega": "2026-12-01",
+    "estado": "Entregado",
+    "prioridad": "Media",
+    "notas": ""
+  },
+  {
+    "id": "PED-021",
+    "cliente": "Vecina costurera",
+    "telefono": "",
+    "producto": "02 plaquitas",
+    "cantidad": 2,
+    "monto": 4000,
+    "fechaPedido": "2026-12-01",
+    "fechaEntrega": "2026-12-01",
+    "estado": "Entregado",
+    "prioridad": "Media",
+    "notas": "Texto en wsp"
+  },
+  {
+    "id": "PED-007",
+    "cliente": "FUNKO CABALLERO",
+    "telefono": "945987913",
+    "producto": "FUNKO CABALLERO",
+    "cantidad": 1,
+    "monto": 30000,
+    "fechaPedido": "2026-11-30",
+    "fechaEntrega": "2026-12-01",
+    "estado": "Entregado",
+    "prioridad": "Media",
+    "notas": ""
+  },
+  {
+    "id": "PED-025",
+    "cliente": "Fgg",
+    "telefono": "56999247140",
+    "producto": "Jsjsjsjsj",
+    "cantidad": 1,
+    "monto": 20000,
+    "fechaPedido": "2026-12-01",
+    "fechaEntrega": "2026-12-04",
+    "estado": "Entregado",
+    "prioridad": "Media",
+    "notas": ""
+  }
+]

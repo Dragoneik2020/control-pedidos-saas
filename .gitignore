@@ -1,0 +1,11 @@
+# Credenciales de clasp (nunca subir)
+.clasprc.json
+
+# Binarios de trabajo
+*.xlsx
+
+# Respaldos locales y temporales
+local-test/backup_*/
+__pycache__/
+*.pyc
+~$*
