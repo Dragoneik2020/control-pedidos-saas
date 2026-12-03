@@ -46,9 +46,10 @@ function instalarPlantilla() {
   try {
     var ss = getSS();
     if (!ss) {
-      ss = SpreadsheetApp.create('Control de Pedidos');
-      PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
+      throw new Error('No encontré la hoja. Abre tu hoja de cálculo y usa el menú "🚀 Gestión de Pedidos → Preparar hoja / Instalar", o pega la URL de tu hoja en la pantalla de bienvenida.');
     }
+    // Guarda el ID para que el web app (sin hoja activa) sepa cuál es su hoja.
+    PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
 
     crearHojaPedidos_(ss);
     crearHojaHistorial_(ss);
@@ -71,8 +72,32 @@ function instalarPlantilla() {
   }
 }
 
-function encabezados_() {
-  return ['ID', 'Cliente', 'Teléfono', 'Producto', 'Cantidad', 'Monto',
+// Acepta la URL completa de una hoja de Sheets o solo su ID.
+function extraerIdHoja_(texto) {
+  var t = String(texto || '').trim();
+  if (!t) return '';
+  var m = t.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9-_]{20,}$/.test(t)) return t;
+  return '';
+}
+
+// Instalación desde la pantalla de bienvenida: el web app no tiene hoja
+// activa, así que se le indica cuál es la hoja del negocio.
+function instalarPlantillaConUrl(url) {
+  var id = extraerIdHoja_(url);
+  if (!id) throw new Error('Pega la URL completa de tu hoja de Google Sheets.');
+  try {
+    var ss = SpreadsheetApp.openById(id);
+    ss.getName(); // comprueba acceso real
+  } catch (e) {
+    throw new Error('No pude abrir esa hoja. Revisa que sea tuya y que la URL esté completa.');
+  }
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', id);
+  return instalarPlantilla();
+}
+
+function encabezados_() {  return ['ID', 'Cliente', 'Teléfono', 'Producto', 'Cantidad', 'Monto',
           'Fecha Pedido', 'Fecha Entrega', 'Estado', 'Prioridad', 'Notas'];
 }
 
@@ -118,26 +143,34 @@ function bienvenidaHtml_() {
     '<style>',
     'body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;',
     'background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;padding:24px;}',
-    '.card{max-width:420px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);',
+    '.card{max-width:440px;width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);',
     'border-radius:20px;padding:32px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);}',
-    'h1{font-size:1.4rem;margin:0 0 10px;}p{color:#94a3b8;font-size:.95rem;line-height:1.5;margin:0 0 22px;}',
+    'h1{font-size:1.4rem;margin:0 0 10px;}p{color:#94a3b8;font-size:.95rem;line-height:1.5;margin:0 0 18px;}',
+    'input{width:100%;box-sizing:border-box;background:#0b1220;border:1px solid rgba(255,255,255,.15);',
+    'color:#e2e8f0;padding:12px 14px;border-radius:10px;font-size:.9rem;margin:0 0 12px;outline:none;}',
+    'input:focus{border-color:#6366f1;}',
     'button{background:#6366f1;color:#fff;border:0;padding:14px 24px;border-radius:12px;font-size:1rem;',
     'font-weight:600;cursor:pointer;width:100%;}button:hover{background:#4f46e5;}',
     'button:disabled{opacity:.6;cursor:wait;}#msg{margin-top:14px;font-size:.85rem;color:#a5b4fc;min-height:18px;}',
+    '.hint{font-size:.78rem;color:#64748b;margin:18px 0 0;}',
     '</style></head><body><div class="card">',
     '<h1>📦 Control de Pedidos</h1>',
-    '<p>Tu instalación está sin preparar. Creamos las hojas <b>Pedidos</b> e <b>Historial</b> con su formato y dejamos la app lista para usar.</p>',
+    '<p>Pega la URL de <b>tu hoja de Google Sheets</b>. Se crearán las pestañas ',
+    '<b>Pedidos</b> e <b>Historial</b> con su formato y la configuración inicial.</p>',
+    '<input id="url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off">',
     '<button id="btn" onclick="instalar()">Preparar mi hoja</button>',
     '<div id="msg"></div>',
+    '<p class="hint">También puedes abrir la hoja y usar el menú ',
+    '<b>🚀 Gestión de Pedidos → Preparar hoja / Instalar</b>.</p>',
     '</div><script>',
     'function instalar(){',
-    '  var b=document.getElementById("btn"),m=document.getElementById("msg");',
+    '  var b=document.getElementById("btn"),m=document.getElementById("msg"),u=document.getElementById("url");',
     '  b.disabled=true;b.textContent="Preparando...";m.textContent="";',
     '  google.script.run.withSuccessHandler(function(){',
     '    m.textContent="¡Listo! Abriendo la app...";location.reload();',
     '  }).withFailureHandler(function(e){',
-    '    b.disabled=false;b.textContent="Reintentar";m.textContent="Error: "+(e&&e.message?e.message:e);',
-    '  }).instalarPlantilla();',
+    '    b.disabled=false;b.textContent="Preparar mi hoja";m.textContent="Error: "+(e&&e.message?e.message:e);',
+    '  }).instalarPlantillaConUrl(u.value);',
     '}',
     '</script></body></html>'
   ].join('');
@@ -362,6 +395,17 @@ function enviarWhatsApp(telefono, texto) {
 }
 
 function onOpen() {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) {
+      var props = PropertiesService.getScriptProperties();
+      if (!props.getProperty('SPREADSHEET_ID')) {
+        props.setProperty('SPREADSHEET_ID', ss.getId());
+      }
+    }
+  } catch (e) {
+    Logger.log('onOpen: no se pudo guardar el ID de la hoja: ' + e.message);
+  }
   SpreadsheetApp.getUi()
       .createMenu('🚀 Gestión de Pedidos')
       .addItem('Abrir Panel', 'abrirAppMenu')

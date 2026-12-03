@@ -1,0 +1,18 @@
+{
+  "clientes": [
+    {
+      "id": "plantilla-pruebas",
+      "negocio": "Plantilla (pruebas internas)",
+      "contacto": "",
+      "hojaId": "1Rvj9hGb3P7HJn8qAlwTtJTcD1KCNL-Bxz4MFfDhpSYA",
+      "scriptId": "1kTI7ks8PCE6VPGSLyuQujFxP0F0MERkrV86FZxnkkFrjSnhcyYrPHmIw",
+      "deploymentId": "AKfycbzl8izkeeZm_ChzAQKnGxCDC-BE4qHOFXLOOdR3lXfjjbMnKylj42tds3Vb6453ekE",
+      "estado": "pruebas",
+      "alta": "2026-12-03",
+      "ultimaVersion": 7,
+      "ultimaActualizacion": "2026-12-03 04:41",
+      "huella": "4e5e9e280401",
+      "notas": "Entrada de prueba de la consola. No es un cliente real."
+    }
+  ]
+}

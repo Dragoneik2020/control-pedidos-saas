@@ -1,17 +1,17 @@
-﻿// Prueba local de la logica de instalacion de la plantilla (sin Google).
+﻿// Pruebas locales de la lógica de instalación de la plantilla (sin Google).
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 
 const codigo = fs.readFileSync(path.join(__dirname, '..', 'plantilla', 'Codigo.js'), 'utf8');
 
-// ---- Mocks minimos de Apps Script ----
+// ---- Mocks mínimos de Apps Script ----
 class FakeRange {
   constructor(sheet, row, col, nRows, nCols) {
     this.sheet = sheet; this.row = row; this.col = col;
     this.nRows = nRows; this.nCols = nCols;
   }
-  merge() { this.merged = true; return this; }
+  merge() { return this; }
   setValue(v) { this.value = v; this.sheet.escribir(this); return this; }
   setValues(v) { this.values = v; this.sheet.escribir(this); return this; }
   setFontSize() { return this; }
@@ -55,6 +55,7 @@ class FakeSheet {
 class FakeSpreadsheet {
   constructor(id) { this.id = id; this.hojas = [new FakeSheet('Hoja 1')]; }
   getId() { return this.id; }
+  getName() { return 'Hoja de prueba'; }
   getSheetByName(n) { return this.hojas.find(h => h.name === n) || null; }
   insertSheet(n, pos) {
     const h = new FakeSheet(n);
@@ -64,47 +65,112 @@ class FakeSpreadsheet {
   getSheets() { return this.hojas.slice(); }
 }
 
-const props = new Map();
-const hojasCreadas = new Map();
-const contexto = {
-  console,
-  Logger: { log: () => {} },
-  SpreadsheetApp: {
-    getActiveSpreadsheet: () => null,
-    openById: (id) => hojasCreadas.get(id) || null,
-    create: (nombre) => { const s = new FakeSpreadsheet('FAKE_ID'); hojasCreadas.set('FAKE_ID', s); return s; },
-  },
-  PropertiesService: {
-    getScriptProperties: () => ({
-      getProperty: k => props.has(k) ? props.get(k) : null,
-      setProperty: (k, v) => props.set(k, v),
+function crearEntorno() {
+  const props = new Map();
+  const hojas = new Map();
+  const estado = { activa: null };
+
+  const ssPorId = id => {
+    if (!hojas.has(id)) hojas.set(id, new FakeSpreadsheet(id));
+    return hojas.get(id);
+  };
+
+  const ui = {
+    createMenu: () => ({
+      addItem: function () { return this; },
+      addToUi: () => {}
     }),
-  },
-  LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
-  Utilities: {
-    formatDate: () => '2026-01-01',
-    base64Encode: b => b,
-  },
-  Session: { getScriptTimeZone: () => 'America/Santiago' },
-  HtmlService: {},
-  CalendarApp: {},
-  UrlFetchApp: {},
-};
-vm.createContext(contexto);
-vm.runInContext(codigo, contexto, { filename: 'Codigo.js' });
+    alert: () => {},
+  };
 
-console.log('estaInstalada (antes):', contexto.estaInstalada());
-const r = contexto.instalarPlantilla();
-console.log('instalarPlantilla ->', r);
-console.log('SPREADSHEET_ID guardado:', props.get('SPREADSHEET_ID'));
-console.log('estaInstalada (despues):', contexto.estaInstalada());
+  const contexto = {
+    console,
+    Logger: { log: () => {} },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => estado.activa,
+      openById: id => ssPorId(id),
+      create: nombre => ssPorId('CREADO_' + nombre),
+      getUi: () => ui,
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: k => props.has(k) ? props.get(k) : null,
+        setProperty: (k, v) => props.set(k, v),
+      }),
+    },
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    Utilities: { formatDate: () => '2026-01-01', base64Encode: b => b },
+    Session: { getScriptTimeZone: () => 'America/Santiago' },
+    HtmlService: {},
+    CalendarApp: {},
+    UrlFetchApp: {},
+  };
+  vm.createContext(contexto);
+  vm.runInContext(codigo, contexto, { filename: 'Codigo.js' });
 
-const ss = contexto.getSS();
-const pedidos = ss.getSheetByName('Pedidos');
-const historial = ss.getSheetByName('Historial');
-console.log('Hoja Pedidos existe:', !!pedidos, '| congeladas:', pedidos && pedidos.frozen);
-console.log('Encabezado Pedidos fila 5:', pedidos && pedidos.leer({ row: 5, col: 2, nRows: 1, nCols: 11 })[0]);
-console.log('Titulo Pedidos B1:', pedidos && pedidos.leer({ row: 1, col: 2, nRows: 1, nCols: 1 })[0][0]);
-console.log('Encabezado Historial fila 1:', historial && historial.leer({ row: 1, col: 2, nRows: 1, nCols: 11 })[0]);
-console.log('Config guardada:', JSON.parse(props.get('APP_CONFIG')).estados);
+  return { contexto, props, hojas, estado, ssPorId };
+}
 
+function comprobar(nombre, condicion) {
+  console.log((condicion ? 'OK   ' : 'FALLA') + '  ' + nombre);
+  if (!condicion) process.exitCode = 1;
+}
+
+const ENCABEZADO = ['ID', 'Cliente', 'Teléfono', 'Producto', 'Cantidad', 'Monto',
+  'Fecha Pedido', 'Fecha Entrega', 'Estado', 'Prioridad', 'Notas'];
+
+// ---- Caso 1: instalación desde la hoja (menú), con hoja activa ----
+{
+  const { contexto, props, estado, ssPorId } = crearEntorno();
+  const ss = ssPorId('HOJA_MENU');
+  estado.activa = ss;
+  comprobar('menú: antes no está instalada', contexto.estaInstalada() === false);
+  comprobar('menú: instalarPlantilla devuelve ok', contexto.instalarPlantilla() === 'ok');
+  comprobar('menú: guarda el ID de la hoja', props.get('SPREADSHEET_ID') === 'HOJA_MENU');
+  comprobar('menú: queda instalada', contexto.estaInstalada() === true);
+  const pedidos = ss.getSheetByName('Pedidos');
+  comprobar('menú: crea Pedidos con encabezado en fila 5',
+    JSON.stringify(pedidos.leer({ row: 5, col: 2, nRows: 1, nCols: 11 })[0]) === JSON.stringify(ENCABEZADO));
+  comprobar('menú: congela 5 filas', pedidos.frozen === 5);
+  comprobar('menú: crea Historial con encabezado en fila 1',
+    JSON.stringify(ss.getSheetByName('Historial').leer({ row: 1, col: 2, nRows: 1, nCols: 11 })[0]) === JSON.stringify(ENCABEZADO));
+}
+
+// ---- Caso 2: web app sin hoja activa ni ID -> error claro, y luego URL ----
+{
+  const { contexto, props, ssPorId } = crearEntorno();
+  const ss = ssPorId('HOJA_WEB');
+  comprobar('web: sin hoja no está instalada', contexto.estaInstalada() === false);
+
+  let fallo = null;
+  try { contexto.instalarPlantilla(); } catch (e) { fallo = e.message; }
+  comprobar('web: sin hoja da error explicativo', !!fallo && /menú|URL/i.test(fallo));
+
+  const url = 'https://docs.google.com/spreadsheets/d/HOJA_WEB/edit#gid=0';
+  comprobar('web: extrae el ID de la URL', contexto.extraerIdHoja_(url) === 'HOJA_WEB');
+  comprobar('web: instalarPlantillaConUrl devuelve ok', contexto.instalarPlantillaConUrl(url) === 'ok');
+  comprobar('web: guarda el ID elegido', props.get('SPREADSHEET_ID') === 'HOJA_WEB');
+  comprobar('web: queda instalada', contexto.estaInstalada() === true);
+  comprobar('web: crea Pedidos en la hoja indicada', !!ss.getSheetByName('Pedidos'));
+}
+
+// ---- Caso 3: onOpen guarda el ID sin instalar todavía ----
+{
+  const { contexto, props, estado, ssPorId } = crearEntorno();
+  estado.activa = ssPorId('HOJA_OPEN');
+  contexto.onOpen();
+  comprobar('onOpen: guarda el ID de la hoja', props.get('SPREADSHEET_ID') === 'HOJA_OPEN');
+  comprobar('onOpen: no instala por sí solo', contexto.estaInstalada() === false);
+}
+
+// ---- Caso 4: configuración por defecto neutral ----
+{
+  const { contexto, props, estado, ssPorId } = crearEntorno();
+  estado.activa = ssPorId('HOJA_CFG');
+  contexto.instalarPlantilla();
+  const cfg = JSON.parse(props.get('APP_CONFIG'));
+  comprobar('config: incluye Completado', !!cfg.estados.Completado);
+  comprobar('config: OpenWA vacío por defecto', cfg.openwa.baseUrl === '');
+}
+
+console.log('\nPruebas terminadas.');
