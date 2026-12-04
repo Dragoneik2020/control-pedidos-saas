@@ -541,7 +541,7 @@
         let pagado = esPagado(p);
         let pagadoClass = pagado ? ' pagado' : '';
         let pagadoBadge = pagado ? '<span class="badge-pagado">Pagado</span>' : '';
-        let pagadoBtn = `<button class="btn-action btn-pagado ${pagado ? 'activo' : ''}" onclick="togglePagado('${pid}')" title="${pagado ? 'Marcar como no pagado' : 'Marcar como pagado'}"><i class="fa-solid fa-circle-dollar-to-slot"></i> ${pagado ? 'Pagado' : 'Pagar'}</button>`;
+        let pagadoBtn = `<button class="btn-action btn-pagado ${pagado ? 'activo' : ''}" onclick="togglePagado('${pid}')" title="${pagado ? 'Marcar como no pagado' : 'Marcar como pagado'}"><i class="fa-solid fa-circle-dollar-to-slot"></i> ${pagado ? 'Pagado' : 'Pagado'}</button>`;
 
         box.innerHTML += `
           <div class="glass order-card ${pClass}${pagadoClass}">
