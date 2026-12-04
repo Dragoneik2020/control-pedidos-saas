@@ -40,6 +40,33 @@ function montoTotal(pedido) {
   return (Number(pedido.monto) || 0) * (Number(pedido.cantidad) || 1);
 }
 
+function obtenerMapaPagados_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty('PAGADOS_MAP');
+    var obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function guardarMapaPagados_(mapa) {
+  PropertiesService.getScriptProperties().setProperty('PAGADOS_MAP', JSON.stringify(mapa || {}));
+}
+
+function esPagadoPedido_(pedidoId, mapa) {
+  return !!(mapa && mapa[String(pedidoId)] === true);
+}
+
+function setPagadoPedido_(pedidoId, pagado) {
+  var id = String(pedidoId || '').trim();
+  if (!id) return;
+  var mapa = obtenerMapaPagados_();
+  if (pagado) mapa[id] = true;
+  else delete mapa[id];
+  guardarMapaPagados_(mapa);
+}
+
 function configPorDefecto() {
   return {
     estados: {
@@ -266,12 +293,14 @@ function obtenerPedidos() {
     var range = sheet.getRange(6, 2, lastRow - 5, 11);
     var values = range.getValues();
     var pedidos = [];
+    var pagados = obtenerMapaPagados_();
     
     for (var i = 0; i < values.length; i++) {
       var row = values[i];
       if (row[0] && String(row[0]).trim() !== "") {
+        var pid = String(row[0]);
         pedidos.push({
-          id: String(row[0]),
+          id: pid,
           cliente: row[1] || "",
           telefono: row[2] || "",
           producto: row[3] || "",
@@ -281,7 +310,8 @@ function obtenerPedidos() {
           fechaEntrega: formatearFecha(row[7]),
           estado: row[8] || "Pendiente",
           prioridad: row[9] || "Media",
-          notas: row[10] || ""
+          notas: row[10] || "",
+          pagado: esPagadoPedido_(pid, pagados)
         });
       }
     }
@@ -304,11 +334,13 @@ function obtenerHistorial() {
 
     var values = sheet.getRange(2, 2, lastRow - 1, 11).getValues();
     var historial = [];
+    var pagados = obtenerMapaPagados_();
     for (var i = 0; i < values.length; i++) {
       var row = values[i];
       if (!row[0] || String(row[0]).trim() === '') continue;
+      var pid = String(row[0]);
       historial.push({
-        id: String(row[0]),
+        id: pid,
         cliente: row[1] || "",
         telefono: row[2] || "",
         producto: row[3] || "",
@@ -318,7 +350,8 @@ function obtenerHistorial() {
         fechaEntrega: formatearFecha(row[7]),
         estado: row[8] || "Entregado",
         prioridad: row[9] || "Media",
-        notas: row[10] || ""
+        notas: row[10] || "",
+        pagado: esPagadoPedido_(pid, pagados)
       });
     }
     return historial;
@@ -424,6 +457,7 @@ function guardarPedido(pedido) {
     sheet.getRange(rowIndex, 10).setValue(pedido.estado);
     sheet.getRange(rowIndex, 11).setValue(pedido.prioridad);
     sheet.getRange(rowIndex, 12).setValue(pedido.notas || "");
+    setPagadoPedido_(pedido.id, pedido.pagado === true || pedido.pagado === 'true' || pedido.pagado === 1 || pedido.pagado === '1');
 
     crearEventoCalendario(pedido);
 
