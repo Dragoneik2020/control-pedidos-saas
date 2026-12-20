@@ -1,0 +1,51 @@
+# Servicios de desarrollo local para el SaaS.
+# Uso: docker compose -f saas/infra/docker-compose.dev.yml --env-file saas/.env up -d
+# (Docker aún no está instalado en la máquina de desarrollo; ver docs/07-roadmap.md T-102.)
+
+name: control-pedidos-saas-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pedidos-saas-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pedidos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pedidos_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-pedidos_saas}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pedidos} -d ${POSTGRES_DB:-pedidos_saas}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: pedidos-saas-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # OpenWA: se agrega cuando la Fase 0 confirme imagen, variables y endpoints.
+  # Debe quedar solo en la red interna (sin puertos publicados a Internet).
+  # openwa:
+  #   image: <imagen-openwa>
+  #   environment:
+  #     OPENWA_API_KEY: ${OPENWA_API_KEY}
+  #   volumes:
+  #     - openwa_data:/app/data
+  #   networks: [internal]
+
+volumes:
+  postgres_data:
+  redis_data:

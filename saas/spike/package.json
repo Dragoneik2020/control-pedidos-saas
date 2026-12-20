@@ -1,0 +1,32 @@
+{
+  "name": "control-pedidos-saas-spike",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Spike de Fase 0: OAuth/Sheets de Google y sesiones QR en OpenWA (sin dependencias externas).",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "google:login": "node src/google-oauth.mjs login",
+    "google:status": "node src/google-oauth.mjs status",
+    "google:refresh": "node src/google-oauth.mjs refresh",
+    "google:whoami": "node src/google-oauth.mjs whoami",
+    "google:revoke": "node src/google-oauth.mjs revoke",
+    "sheets:create": "node src/sheets-spike.mjs create",
+    "sheets:write": "node src/sheets-spike.mjs write-order",
+    "sheets:read": "node src/sheets-spike.mjs read",
+    "sheets:verify": "node src/sheets-spike.mjs verify",
+    "sheets:bench": "node src/sheets-spike.mjs bench",
+    "openwa:list": "node src/openwa-spike.mjs list",
+    "openwa:create": "node src/openwa-spike.mjs create",
+    "openwa:status": "node src/openwa-spike.mjs status",
+    "openwa:qr": "node src/openwa-spike.mjs qr",
+    "openwa:wait": "node src/openwa-spike.mjs wait",
+    "openwa:send": "node src/openwa-spike.mjs send",
+    "openwa:logout": "node src/openwa-spike.mjs logout",
+    "openwa:delete": "node src/openwa-spike.mjs delete",
+    "openwa:raw": "node src/openwa-spike.mjs raw",
+    "webhook:listen": "node src/webhook-server.mjs"
+  }
+}

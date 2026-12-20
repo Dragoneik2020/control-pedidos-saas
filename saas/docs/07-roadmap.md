@@ -1,0 +1,185 @@
+# Roadmap por fases
+
+Cada fase tiene tareas con ID, entregables y criterio de salida. No se avanza
+a la siguiente sin cumplir el criterio de salida de la anterior. Las duraciones
+son orientativas para una persona a medio tiempo; lo importante es el orden.
+
+---
+
+## Fase 0 — Validar las dos incógnitas técnicas
+
+**Objetivo:** confirmar que Google OAuth con `drive.file` y OpenWA multi-sesión
+funcionan como necesita el diseño, antes de escribir la app.
+
+- [ ] `T-001` Crear proyecto GCP de desarrollo, habilitar Sheets, Drive y
+      Picker API; configurar pantalla de consentimiento y credenciales OAuth
+      web. Publicar en producción.
+- [ ] `T-002` Script de prueba OAuth: URL de autorización, callback local,
+      canje de código, refresh token, cifrado/descifrado.
+- [ ] `T-003` Script de prueba Sheets: crear hoja, instalar esquema v2,
+      escribir/leer pedido y `_meta`, medir latencia; probar Picker con una
+      hoja existente.
+- [ ] `T-004` Verificar refresh token al día siguiente y flujo de revocación.
+- [ ] `T-005` Spike OpenWA: documentar versión y endpoints reales; crear 2
+      sesiones, obtener QR, escanear con 2 teléfonos, enviar texto, probar
+      reinicio del contenedor y webhooks si existen.
+- [ ] `T-006` Decidir topología OpenWA (instancia compartida vs contenedor por
+      tenant) y registrarlo en ADR.
+- [ ] `T-007` Confirmar stack y proveedor de pagos; registrar ADRs pendientes.
+
+**Criterio de salida:** hoja creada y leída al día siguiente sin reconectar, y
+dos sesiones de WhatsApp conectadas y enviando en la misma instancia (o
+decisión documentada de usar una instancia por tenant).
+
+---
+
+## Fase 1 — MVP del panel del negocio (sin WhatsApp)
+
+**Objetivo:** un negocio puede registrarse, conectar su Drive, crear su hoja y
+gestionar pedidos desde el panel, con datos en su hoja.
+
+### Base técnica
+
+- [ ] `T-101` Monorepo con workspaces: `apps/api` (NestJS + Prisma), `apps/web`
+      (Next.js), `apps/worker`, `packages/shared`, `packages/google-drive`.
+- [ ] `T-102` `docker-compose.dev.yml` con Postgres 16 y Redis 7; `.env.example`;
+      scripts de desarrollo (`npm run dev`, migraciones, seed).
+- [ ] `T-103` Esquema Prisma de la Fase 1: `plans`, `tenants`, `users`,
+      `platform_users`, `memberships`, `auth_sessions`, `google_connections`,
+      `tenant_sheets`, `tenant_settings`, `whatsapp_templates`,
+      `tenant_order_index`, `usage_counters`, `audit_log`, `idempotency_keys`.
+      Seed de planes `trial`/`basico`/`pro` y usuario `platform_admin`.
+- [ ] `T-104` Auth OIDC Google + sesiones propias (cookie HttpOnly + CSRF) +
+      guards de membresía/rol + `GET /me`.
+- [ ] `T-105` Módulo de cifrado de tokens y servicio de conexión Google
+      (connect/callback/status/disconnect) con auditoría.
+
+### Google Drive y pedidos
+
+- [ ] `T-106` `packages/google-drive`: esquema v2, crear hoja, validar,
+      reparar, leer (Pedidos/Historial/_meta), escribir pedido en bloque,
+      mover entre pestañas, marcar pagado; normalización de fechas y montos.
+- [ ] `T-107` Endpoints de Drive: status, connect, callback, sheets (crear),
+      attach, verify, repair.
+- [ ] `T-108` Servicio de pedidos con lock por tenant, generación de ID con
+      `next_order_seq`, límites de plan, `Idempotency-Key` y auditoría.
+- [ ] `T-109` Endpoints de pedidos: listar, crear, detalle, editar, cambiar
+      estado, pagado, eliminar, sync y agenda.
+- [ ] `T-110` Caché `tenant_order_index` + reconciliación desde hoja + estado
+      de frescura.
+- [ ] `T-111` Endpoints de configuración: estados, plantillas, datos del
+      negocio; y de equipo (miembros e invitaciones).
+- [ ] `T-112` Onboarding y panel del negocio: login, crear negocio, asistente
+      Drive, pedidos activos, historial, agenda, formulario, configuración.
+- [ ] `T-113` Pruebas: unitarias de fechas/IDs/límites, integración de
+      aislamiento entre tenants, flujo crear pedido contra hoja simulada.
+- [ ] `T-114` Despliegue staging en Dokploy (VPS): Dockerfiles de `web`, `api`
+      y `worker`, `docker-compose.prod.yml`, variables en Environment, dominio
+      `pedidos.rincon-z.cl` con HTTPS (Let's Encrypt) y path `/api`, backups
+      iniciales de Postgres y monitoreo básico (ver `infra/DOKPLOY.md`).
+
+**Criterio de salida:** un usuario nuevo crea su negocio, conecta su Google,
+crea su hoja, registra/edita/entrega pedidos y los ve reflejados en su Google
+Sheets; otro usuario no puede ver ni tocar esos datos.
+
+---
+
+## Fase 2 — WhatsApp por negocio
+
+**Objetivo:** conectar la sesión del negocio con QR y enviar mensajes
+automáticos por estado desde la cola.
+
+- [ ] `T-201` `packages/whatsapp`: interfaz `WhatsAppProvider`, adaptador
+      `OpenWAProvider`, errores tipados, timeouts.
+- [ ] `T-202` Tablas `wa_sessions`, `wa_outbox`, `webhook_events` (Prisma).
+- [ ] `T-203` Endpoints de sesiones: crear, QR (poll), reconnect, logout,
+      eliminar, test-message, outbox (listar/reintentar).
+- [ ] `T-204` Webhook OpenWA firmado e idempotente (estado de sesión; mensajes
+      entrantes básicos).
+- [ ] `T-205` `apps/worker` con BullMQ: procesar `wa-outbox`, backoff,
+      recuperación de jobs colgados, límite de tasa por sesión y por plan.
+- [ ] `T-206` Encolado desde pedidos: evento `nuevo` al crear y evento de
+      estado al cambiar; render de plantillas con variables; no duplicar.
+- [ ] `T-207` UI de WhatsApp en configuración: modal QR con expiración y
+      refresco, estado de sesión, bandeja de mensajes fallidos con reintento.
+- [ ] `T-208` Norma de teléfono por país del tenant, plantillas por defecto y
+      estados de mensaje visibles en el pedido.
+- [ ] `T-209` Observabilidad: métricas de cola, sesiones conectadas, tasa de
+      error; alertas básicas.
+- [ ] `T-210` Términos de servicio con aviso de riesgo de WhatsApp no oficial.
+
+**Criterio de salida:** dos negocios distintos conectan su propio número con
+QR y reciben sus mensajes sin cruzarse; si OpenWA se cae, los mensajes quedan
+pendientes y se envían al recuperarse.
+
+---
+
+## Fase 3 — SaaS: panel central, planes y cobro
+
+**Objetivo:** operar el negocio de SaaS: administrar clientes, cobrar y medir.
+
+- [ ] `T-301` Panel SaaS: métricas, listado y detalle de negocios.
+- [ ] `T-302` Acciones de administración: cambiar plan, suspender/reactivar
+      (bloquea escrituras, cierra sesión WhatsApp), auditoría.
+- [ ] `T-303` Impersonación con motivo y banner; registrar todo.
+- [ ] `T-304` CRUD de planes y enforcement de límites en backend (pedidos,
+      miembros, sesiones, mensajes) con mensajes de upgrade claros.
+- [ ] `T-305` Suscripciones y webhooks del proveedor de pagos (Stripe o
+      Mercado Pago), portal de cliente, estados `past_due`/`canceled`.
+- [ ] `T-306` Prueba gratuita con vencimiento y recordatorios por correo.
+- [ ] `T-307` Pantalla de facturación del negocio (plan, uso, portal).
+- [ ] `T-308` Correos transaccionales mínimos (bienvenida, invitación, pago
+      fallido, trial por vencer).
+- [ ] `T-309` Auditoría en el panel SaaS con filtros.
+
+**Criterio de salida:** puedes dar de alta un negocio de prueba, cobrarle (en
+modo test del proveedor), suspenderlo por falta de pago y reactivarlo, con todo
+registrado en auditoría.
+
+---
+
+## Fase 4 — Migración y endurecimiento
+
+**Objetivo:** pasar clientes actuales de la app de Apps Script y dejar el
+sistema listo para operar en serio.
+
+- [ ] `T-401` Migrador v1→v2 de hojas existentes (columna `Pagado`, fechas a
+      texto, `_meta`, `next_order_seq`), probado con copias reales.
+- [ ] `T-402` Importar `PAGADOS_MAP` desde el script de cada cliente a la
+      columna M (script puntual vía Apps Script o exportación manual).
+- [ ] `T-403` Conectar hojas de clientes actuales con el Picker (o por ID) y
+      verificar pedidos e historial.
+- [ ] `T-404` Plan de corte por cliente: activar en SaaS, dejar la app antigua
+      en solo lectura unos días, luego archivar.
+- [ ] `T-405` Hardening de seguridad: revisión de IDOR/aislamiento, rate
+      limits, CSP, cabeceras, rotación de secretos, pruebas de restauración.
+- [ ] `T-406` Backups automáticos de hojas de tenants y prueba de restauración
+      completa.
+- [ ] `T-407` Runbooks: hoja rota, token revocado, OpenWA caído, mensajes
+      duplicados, restauración de base.
+- [ ] `T-408` Documentación de operación y onboarding de clientes (manual de
+      usuario corto en español).
+
+**Criterio de salida:** al menos un cliente real migrado y operando una semana
+en el SaaS sin pérdida de datos, con backups y runbooks probados.
+
+---
+
+## Fase 5+ — Evolución (no antes)
+
+- `CloudApiProvider` con WhatsApp Business Cloud API oficial (Meta).
+- Modo híbrido: Postgres como fuente operativa + espejo a la hoja del negocio.
+- Google Calendar opcional por tenant (scope aparte) o exportación `.ics`.
+- Recordatorios de entrega, informes de ventas, multi-sucursal, campos
+  personalizados.
+- App móvil/PWA instalable.
+
+---
+
+## Qué NO hacer en el MVP
+
+- Microservicios, Kubernetes, event sourcing, GraphQL.
+- IA generativa, chatbots, respuestas automáticas a clientes.
+- Integraciones con Delivery, facturación electrónica (SII) o inventario.
+- Multi-sucursal, multi-moneda, idiomas distintos de español.
+- OpenWA "oficial" o prometer estabilidad de WhatsApp no oficial.

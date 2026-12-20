@@ -1,6 +1,9 @@
 # Credenciales de clasp (nunca subir)
 .clasprc.json
 
+# Credenciales de Google OAuth descargadas (nunca subir)
+client_secret_*.json
+
 # Binarios de trabajo
 *.xlsx
 
@@ -12,3 +15,15 @@ __pycache__/
 
 # Copias de trabajo de la consola de administracion
 admin/.trabajo/
+
+# SaaS nuevo (saas/)
+saas/**/node_modules/
+saas/**/.next/
+saas/**/dist/
+saas/**/coverage/
+saas/**/generated/
+saas/.env
+saas/**/.env
+saas/**/.env.*
+!saas/infra/.env.example
+saas/spike/.spike/
