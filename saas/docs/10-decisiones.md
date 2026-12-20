@@ -10,8 +10,8 @@ quede registrado.
 | ADR-001 | Backend central propio en vez de Apps Script por cliente | Aceptado |
 | ADR-002 | Hoja de Drive del negocio como fuente de verdad + caché en Postgres | Aceptado |
 | ADR-003 | OAuth por negocio con scope `drive.file` + Google Picker | Aceptado |
-| ADR-004 | Monolito modular TypeScript: Next.js + NestJS + Prisma | Propuesto |
-| ADR-005 | PostgreSQL 16 + Redis 7 + BullMQ | Propuesto |
+| ADR-004 | Monolito modular TypeScript: Next.js + NestJS + Prisma | Aceptado |
+| ADR-005 | PostgreSQL 16 + Redis 7 + BullMQ | Aceptado |
 | ADR-006 | OpenWA detrás de `WhatsAppProvider`, con riesgo asumido temporalmente | Aceptado |
 | ADR-007 | `Pagado` en columna oculta M de la hoja (reemplaza `PAGADOS_MAP`) | Aceptado |
 | ADR-008 | Fechas de negocio como texto `YYYY-MM-DD` en la hoja | Aceptado |
@@ -65,21 +65,34 @@ verificación de Google; solo funciona con archivos creados por la app o
 elegidos por el usuario; hay que publicar la app OAuth en producción para que
 los refresh tokens no caduquen a los 7 días; documentar bloqueo en Workspace.
 
-## ADR-004 — Monolito modular TypeScript (propuesto)
+## ADR-004 — Monolito modular TypeScript (aceptado)
 
-**Decisión propuesta:** Next.js (web) + NestJS (API) + Prisma + PostgreSQL;
+**Decisión:** Next.js (web, App Router) + NestJS (API) + Prisma + PostgreSQL;
 worker Node con BullMQ. Un solo lenguaje y tipos compartidos en
-`packages/shared`.
+`packages/shared`. `packages/*` se compilan a CommonJS para compartirse entre
+NestJS, el worker y Next.js sin duplicar código.
 
-**Alternativas:** Next.js full-stack con API routes (más simple, pero mezcla
-worker/colas y crece peor); FastAPI + React (dos lenguajes). **Pendiente de
-confirmar** por el dueño.
+**Alternativas descartadas:** Next.js full-stack con API routes (más simple,
+pero mezcla worker/colas y crece peor); FastAPI + React (dos lenguajes).
+Aceptada por el dueño (dic 2026) al iniciar la Fase 1; versiones fijadas en
+`saas/package.json` (Next.js 15.5, React 19.1, NestJS 11.2, Prisma 6.19,
+TypeScript 5.9, BullMQ 5.81, Zod 4.6).
 
-## ADR-005 — PostgreSQL + Redis + BullMQ (propuesto)
+**Consecuencias:** el panel web no accede a secretos: habla con la API por
+rutas relativas `/api/v1` (Traefik enruta `/api` a `api:3001` en producción).
+La API y el worker comparten Prisma y paquetes internos.
 
-**Decisión propuesta:** Postgres para persistencia; Redis para locks por
-tenant, caché corta y colas BullMQ. Se puede empezar con Postgres/Redis
-gestionados o en el mismo VPS.
+## ADR-005 — PostgreSQL + Redis + BullMQ (aceptado)
+
+**Decisión:** Postgres para persistencia; Redis para locks por tenant, caché
+corta y colas BullMQ. Se puede empezar con Postgres/Redis gestionados o en el
+mismo VPS.
+
+**Consecuencias:** aceptada por el dueño (dic 2026) junto con ADR-004; en la
+Fase 1 ambos corren como servicios del compose en Dokploy (Postgres 16,
+Redis 7 con AOF). La caché `tenant_order_index` y los locks son aceleradores:
+la fuente de verdad sigue en la hoja del negocio (ADR-002). Si el VPS crece,
+se puede pasar a instancias gestionadas sin cambiar el código.
 
 ## ADR-006 — OpenWA detrás de una interfaz
 

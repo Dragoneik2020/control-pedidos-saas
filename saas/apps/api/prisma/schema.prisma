@@ -1,0 +1,333 @@
+// Esquema Prisma del plano de control y la caché de pedidos (docs/02-modelo-datos.md).
+// Las restricciones CHECK y el índice único parcial de tenant_sheets se agregan en la migración SQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Plan {
+  id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                String         @unique
+  name                String
+  priceClp            Int            @default(0) @map("price_clp")
+  maxOrdersMonth      Int?           @map("max_orders_month")
+  maxStaff            Int            @default(1) @map("max_staff")
+  maxWaSessions       Int            @default(1) @map("max_wa_sessions")
+  maxWaMessagesMonth  Int?           @map("max_wa_messages_month")
+  features            Json           @default("{}") @db.JsonB
+  active              Boolean        @default(true)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenants             Tenant[]
+  subscriptions       Subscription[]
+
+  @@map("plans")
+}
+
+model Tenant {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                String            @unique
+  name                String
+  status              String            @default("trial")
+  planId              String            @map("plan_id") @db.Uuid
+  timezone            String            @default("America/Santiago")
+  countryCode         String            @default("CL") @map("country_code")
+  currency            String            @default("CLP")
+  trialEndsAt         DateTime?         @map("trial_ends_at") @db.Timestamptz(6)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  plan                Plan              @relation(fields: [planId], references: [id])
+  memberships         Membership[]
+  authSessions        AuthSession[]     @relation("ImpersonatedTenant")
+  googleConnection    GoogleConnection?
+  tenantSheets        TenantSheet[]
+  tenantSettings      TenantSettings?
+  whatsappTemplates   WhatsappTemplate[]
+  waSessions          WaSession[]
+  orderIndex          TenantOrderIndex[]
+  waOutbox            WaOutbox[]
+  usageCounters       UsageCounter[]
+  subscriptions       Subscription[]
+  auditLogs           AuditLog[]
+  idempotencyKeys     IdempotencyKey[]
+
+  @@map("tenants")
+}
+
+model User {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String           @unique
+  googleSub           String           @unique @map("google_sub")
+  name                String?
+  avatarUrl           String?          @map("avatar_url")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastLoginAt         DateTime?        @map("last_login_at") @db.Timestamptz(6)
+  platformUser        PlatformUser?
+  memberships         Membership[]     @relation("MembershipUser")
+  invitedMemberships  Membership[]     @relation("MembershipInvitedBy")
+  authSessions        AuthSession[]    @relation("SessionUser")
+  platformSessions    AuthSession[]    @relation("SessionPlatformActor")
+  googleConnections   GoogleConnection[]
+  settingsUpdated     TenantSettings[] @relation("SettingsUpdatedBy")
+  auditLogs           AuditLog[]       @relation("AuditActor")
+
+  @@map("users")
+}
+
+model PlatformUser {
+  userId              String           @id @db.Uuid
+  role                String
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("platform_users")
+}
+
+model Membership {
+  tenantId            String           @map("tenant_id") @db.Uuid
+  userId              String           @map("user_id") @db.Uuid
+  role                String
+  status              String           @default("active")
+  invitedBy           String?          @map("invited_by") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user                User             @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedByUser       User?            @relation("MembershipInvitedBy", fields: [invitedBy], references: [id])
+
+  @@id([tenantId, userId])
+  @@map("memberships")
+}
+
+model AuthSession {
+  id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String           @map("user_id") @db.Uuid
+  tokenHash               String           @unique @map("token_hash")
+  impersonatedTenantId    String?          @map("impersonated_tenant_id") @db.Uuid
+  platformActorId         String?          @map("platform_actor_id") @db.Uuid
+  ip                      String?          @db.Inet
+  userAgent               String?          @map("user_agent")
+  expiresAt               DateTime         @map("expires_at") @db.Timestamptz(6)
+  revokedAt               DateTime?        @map("revoked_at") @db.Timestamptz(6)
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  user                    User             @relation("SessionUser", fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedTenant      Tenant?          @relation("ImpersonatedTenant", fields: [impersonatedTenantId], references: [id])
+  platformActor           User?            @relation("SessionPlatformActor", fields: [platformActorId], references: [id])
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model GoogleConnection {
+  id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String           @unique @map("tenant_id") @db.Uuid
+  ownerUserId             String           @map("owner_user_id") @db.Uuid
+  googleEmail             String?          @map("google_email")
+  refreshTokenEncrypted   String           @map("refresh_token_encrypted")
+  scopes                  String[]         @default([])
+  status                  String           @default("connected")
+  lastError               String?          @map("last_error")
+  connectedAt             DateTime         @default(now()) @map("connected_at") @db.Timestamptz(6)
+  lastRefreshedAt         DateTime?        @map("last_refreshed_at") @db.Timestamptz(6)
+  revokedAt               DateTime?        @map("revoked_at") @db.Timestamptz(6)
+  tenant                  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ownerUser               User             @relation(fields: [ownerUserId], references: [id])
+
+  @@map("google_connections")
+}
+
+model TenantSheet {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String           @map("tenant_id") @db.Uuid
+  spreadsheetId       String           @map("spreadsheet_id")
+  spreadsheetTitle    String?          @map("spreadsheet_title")
+  schemaVersion       Int              @default(2) @map("schema_version")
+  status              String           @default("ok")
+  lastError           String?          @map("last_error")
+  installedAt         DateTime         @default(now()) @map("installed_at") @db.Timestamptz(6)
+  lastVerifiedAt      DateTime?        @map("last_verified_at") @db.Timestamptz(6)
+  lastSyncedAt        DateTime?        @map("last_synced_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, spreadsheetId])
+  @@index([tenantId])
+  @@map("tenant_sheets")
+}
+
+model TenantSettings {
+  tenantId            String           @id @map("tenant_id") @db.Uuid
+  states              Json             @default("{}") @db.JsonB
+  messages            Json             @default("{}") @db.JsonB
+  orderDefaults       Json             @default("{}") @map("order_defaults") @db.JsonB
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy           String?          @map("updated_by") @db.Uuid
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  updatedByUser       User?            @relation("SettingsUpdatedBy", fields: [updatedBy], references: [id])
+
+  @@map("tenant_settings")
+}
+
+model WhatsappTemplate {
+  tenantId            String           @map("tenant_id") @db.Uuid
+  event               String
+  body                String
+  enabled             Boolean          @default(true)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, event])
+  @@map("whatsapp_templates")
+}
+
+model WaSession {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String           @map("tenant_id") @db.Uuid
+  provider            String           @default("openwa")
+  providerSessionName String           @unique @map("provider_session_name")
+  label               String?
+  status              String           @default("creating")
+  phoneE164           String?          @map("phone_e164")
+  qrExpiresAt         DateTime?        @map("qr_expires_at") @db.Timestamptz(6)
+  lastError           String?          @map("last_error")
+  lastSeenAt          DateTime?        @map("last_seen_at") @db.Timestamptz(6)
+  connectedAt         DateTime?        @map("connected_at") @db.Timestamptz(6)
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  waOutbox            WaOutbox[]
+
+  @@index([tenantId])
+  @@map("wa_sessions")
+}
+
+model TenantOrderIndex {
+  tenantId            String           @map("tenant_id") @db.Uuid
+  orderId             String           @map("order_id")
+  location            String
+  client              String
+  phone               String?
+  product             String
+  quantity            Decimal          @default(1) @db.Decimal
+  amount              Decimal          @default(0) @db.Decimal
+  orderDate           DateTime?        @map("order_date") @db.Date
+  deliveryDate        DateTime?        @map("delivery_date") @db.Date
+  status              String
+  priority            String           @default("Media")
+  notes               String?
+  paid                Boolean          @default(false)
+  sheetRow            Int?             @map("sheet_row")
+  syncedAt            DateTime         @default(now()) @map("synced_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, orderId])
+  @@index([tenantId, deliveryDate, status], map: "tenant_order_index_agenda")
+  @@map("tenant_order_index")
+}
+
+model WaOutbox {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String           @map("tenant_id") @db.Uuid
+  waSessionId         String?          @map("wa_session_id") @db.Uuid
+  orderId             String?          @map("order_id")
+  event               String
+  toPhoneE164         String           @map("to_phone_e164")
+  body                String
+  idempotencyKey      String           @unique @map("idempotency_key")
+  status              String           @default("pending")
+  attempts            Int              @default(0)
+  maxAttempts         Int              @default(5) @map("max_attempts")
+  nextAttemptAt       DateTime         @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  lastError           String?          @map("last_error")
+  providerMessageId   String?          @map("provider_message_id")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  sentAt              DateTime?        @map("sent_at") @db.Timestamptz(6)
+  lockedAt            DateTime?        @map("locked_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  waSession           WaSession?       @relation(fields: [waSessionId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt], map: "wa_outbox_pendientes")
+  @@index([tenantId, createdAt])
+  @@map("wa_outbox")
+}
+
+model UsageCounter {
+  tenantId            String           @map("tenant_id") @db.Uuid
+  period              String           @db.Char(7)
+  ordersCreated       Int              @default(0) @map("orders_created")
+  waMessagesSent      Int              @default(0) @map("wa_messages_sent")
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, period])
+  @@map("usage_counters")
+}
+
+model Subscription {
+  id                        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                  String           @map("tenant_id") @db.Uuid
+  planId                    String           @map("plan_id") @db.Uuid
+  provider                  String
+  providerCustomerId        String?          @map("provider_customer_id")
+  providerSubscriptionId    String?          @map("provider_subscription_id")
+  status                    String
+  currentPeriodStart        DateTime?        @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd          DateTime?        @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd         Boolean          @default(false) @map("cancel_at_period_end")
+  createdAt                 DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant                    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan                      Plan             @relation(fields: [planId], references: [id])
+
+  @@index([tenantId])
+  @@map("subscriptions")
+}
+
+model WebhookEvent {
+  id                  BigInt           @id @default(autoincrement())
+  provider            String
+  eventId             String           @map("event_id")
+  type                String?
+  payload             Json             @db.JsonB
+  receivedAt          DateTime         @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt         DateTime?        @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+model IdempotencyKey {
+  tenantId            String           @map("tenant_id") @db.Uuid
+  key                 String
+  userId              String?          @map("user_id") @db.Uuid
+  endpoint            String
+  requestHash         String           @map("request_hash")
+  responseStatus      Int?             @map("response_status")
+  responseBody        Json?            @map("response_body") @db.JsonB
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt           DateTime         @map("expires_at") @db.Timestamptz(6)
+  tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, key])
+  @@map("idempotency_keys")
+}
+
+model AuditLog {
+  id                  BigInt           @id @default(autoincrement())
+  tenantId            String?          @map("tenant_id") @db.Uuid
+  actorType           String           @map("actor_type")
+  actorUserId         String?          @map("actor_user_id") @db.Uuid
+  action              String
+  entityType          String?          @map("entity_type")
+  entityId            String?          @map("entity_id")
+  metadata            Json             @default("{}") @db.JsonB
+  ip                  String?          @db.Inet
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant              Tenant?          @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  actorUser           User?            @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([tenantId, createdAt(sort: Desc)], map: "audit_log_tenant")
+  @@map("audit_log")
+}

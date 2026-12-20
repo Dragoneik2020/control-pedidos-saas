@@ -25,7 +25,7 @@ WhatsApp por negocio en OpenWA.
 | `docs/10-decisiones.md` | ADRs y decisiones abiertas. |
 | `infra/DOKPLOY.md` | Despliegue en Dokploy: compose, dominios, variables y backups. |
 
-## Estructura propuesta del monorepo
+## Estructura del monorepo
 
 ```text
 saas/
@@ -35,35 +35,47 @@ saas/
     worker/       Procesos en segundo plano (BullMQ: outbox WhatsApp, sync, backups)
   packages/
     shared/       Tipos, esquemas Zod, constantes y utilidades comunes
-    google-drive/ Cliente de Sheets/Drive, esquema de hoja y validaciones
+    google-drive/ Cliente de Sheets/Drive, esquema de hoja, cifrado de tokens y validaciones
     whatsapp/     Interfaz WhatsAppProvider + adaptador OpenWA
   infra/
-    docker-compose.dev.yml   Postgres + Redis para desarrollo local
-    .env.example
-    DOKPLOY.md               Guía de despliegue en Dokploy
+    docker/                    Dockerfiles de web, api y worker
+    docker-compose.dev.yml     Postgres + Redis para desarrollo local
+    docker-compose.prod.yml    Compose de producción para Dokploy
+    .env.example               Plantilla de variables para desarrollo
+    .env.production.example    Plantilla de variables para Dokploy
+    DOKPLOY.md                 Guía de despliegue en Dokploy
   docs/
 ```
 
-La estructura de carpetas aún no tiene código: primero se valida la Fase 0
-(ver `docs/07-roadmap.md`) y se confirman las decisiones abiertas de
-`docs/10-decisiones.md`.
+Comandos principales (desde `saas/`):
 
-## Stack propuesto (pendiente de confirmar)
+```bash
+npm install
+npm run build          # compila paquetes y apps
+npm run typecheck
+npm test               # pruebas unitarias (vitest)
+npm run db:generate    # genera Prisma Client
+npm run db:migrate     # aplica migraciones (requiere Postgres)
+npm run db:seed        # crea planes trial/basico/pro
+```
+
+## Stack (ADR-004 y ADR-005 aceptados)
 
 - TypeScript en todo el proyecto. Node 24.
-- Frontend: Next.js (App Router) + React.
-- Backend: NestJS + Prisma + PostgreSQL 16.
+- Frontend: Next.js 15 (App Router) + React 19.
+- Backend: NestJS 11 + Prisma 6 + PostgreSQL 16.
 - Colas y locks: Redis 7 + BullMQ.
 - Infraestructura: Dokploy en VPS (Docker Compose + Traefik + Let's Encrypt);
   dominio único `https://pedidos.rincon-z.cl` con negocios en `/<slug>`.
 - WhatsApp: OpenWA detrás de la interfaz `WhatsAppProvider`.
-- Pagos: Stripe o Mercado Pago (Chile) — por definir.
+- Pagos: Stripe o Mercado Pago (Chile) — por definir (ADR-013).
 
 ## Estado
 
 - [x] Documentación base y decisiones iniciales (dominio `pedidos.rincon-z.cl` y despliegue en Dokploy).
-- [ ] Fase 0: spike de Google OAuth (`drive.file`) y de sesiones QR en OpenWA.
-- [ ] Fase 1: MVP del panel del negocio con datos en el Drive del negocio.
+- [x] Fase 1 (en curso): monorepo, paquetes `shared`/`google-drive`/`whatsapp`, API con health checks y migración inicial, worker BullMQ, páginas iniciales del panel y compose de Dokploy.
+- [ ] Fase 0: spike de Google OAuth (`drive.file`) y de sesiones QR en OpenWA (pendiente de `OPENWA_API_KEY` y URIs de redirección).
+- [ ] Fase 1 (resto): login Google, conexión Drive, pedidos, agenda y configuración.
 - [ ] Fase 2: sesiones WhatsApp y cola de envíos.
 - [ ] Fase 3: panel SaaS, planes y facturación.
 - [ ] Fase 4: migración de clientes actuales y hardening.

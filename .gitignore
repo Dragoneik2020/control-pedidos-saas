@@ -22,8 +22,10 @@ saas/**/.next/
 saas/**/dist/
 saas/**/coverage/
 saas/**/generated/
+saas/**/*.tsbuildinfo
 saas/.env
 saas/**/.env
 saas/**/.env.*
 !saas/infra/.env.example
+!saas/infra/.env.production.example
 saas/spike/.spike/

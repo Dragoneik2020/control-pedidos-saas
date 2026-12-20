@@ -1,0 +1,26 @@
+{
+  "name": "@pedidos/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Worker de colas BullMQ: wa_outbox, reintentos, sincronizaciones y respaldos.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "start:dev": "tsx watch src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pedidos/shared": "*",
+    "bullmq": "5.81.6",
+    "ioredis": "5.11.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

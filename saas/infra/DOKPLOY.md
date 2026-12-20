@@ -4,9 +4,11 @@ Guía operativa para publicar el SaaS en el Dokploy propio (ADR-017), con
 dominio único `https://pedidos.rincon-z.cl` y cada negocio en
 `https://pedidos.rincon-z.cl/<slug>` (ADR-016).
 
-> El compose de producción (`docker-compose.prod.yml`) y los Dockerfiles se
-> crean en la Fase 1 (tarea `T-114`). Esta guía fija cómo se configura todo en
-> Dokploy para que el compose nazca con la forma correcta.
+> El compose de producción (`docker-compose.prod.yml`), los Dockerfiles
+> (`docker/Dockerfile.{web,api,worker}`) y la plantilla de variables
+> (`.env.production.example`) ya están en la Fase 1 (tarea `T-114`). Esta guía
+> fija cómo se configura todo en Dokploy para que el compose nazca con la
+> forma correcta.
 
 ## 1. Topología
 
@@ -85,22 +87,30 @@ Internet (HTTPS :443)
    - Auto Deploy: activar si se quiere desplegar al hacer push.
    - Si la versión de Dokploy lo ofrece, activar **Isolated Deployments** para
      que la red del compose no se comparta con otras apps del VPS.
-4. **Environment**: pegar las variables de `saas/infra/.env.example`
-   (bloque de producción) con valores reales:
+4. **Environment**: pegar las variables de `saas/infra/.env.production.example`
+   (misma lista que `.env.example`, con valores de producción) con valores reales:
    - `NODE_ENV=production`, `APP_URL` y `API_URL` =
      `https://pedidos.rincon-z.cl`.
+   - `API_INTERNAL_URL=http://api:3001` (el compose ya lo fija en `web`).
    - `DATABASE_URL` con host `postgres` y `REDIS_URL` con host `redis`.
+     También `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para el
+     servicio `postgres` (misma contraseña que en `DATABASE_URL`).
    - Claves aleatorias: `SESSION_SECRET`, `CSRF_SECRET`,
      `GOOGLE_TOKEN_ENCRYPTION_KEY` (32 bytes en base64).
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
      `GOOGLE_REDIRECT_URI_LOGIN=https://pedidos.rincon-z.cl/api/v1/auth/google/callback`,
      `GOOGLE_REDIRECT_URI_DRIVE=https://pedidos.rincon-z.cl/api/v1/google/callback`,
      `GOOGLE_PICKER_API_KEY`, `GOOGLE_PROJECT_NUMBER`.
+   - `PLATFORM_ADMIN_EMAILS`: correo(s) del dueño separados por coma para el
+     rol `platform_admin` al iniciar sesión.
    - `OPENWA_BASE_URL`, `OPENWA_API_KEY`, `OPENWA_WEBHOOK_SECRET` (si aplica).
    - Proveedor de pagos y correo cuando se definan (ADR-013/014).
    - Importante: Dokploy guarda esto en un `.env` junto al compose, pero
      **no lo inyecta solo en los contenedores**: el compose debe usar
-     `env_file: [.env]` o referenciar `${VAR}` en cada servicio.
+     `env_file: [.env]` o referenciar `${VAR}` en cada servicio. El
+     `docker-compose.prod.yml` usa `env_file: [.env]` en `api` y `worker`
+     (sin exponer secretos de backend al contenedor `web`), `${POSTGRES_*}`
+     en `postgres` y solo `APP_URL`/`API_URL` en `web`.
 5. **Domains** → agregar dos entradas:
 
 | Host | Path | Strip Path | Internal Path | Servicio | Container Port | HTTPS |

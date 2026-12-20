@@ -1,0 +1,26 @@
+{
+  "name": "control-pedidos-saas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SaaS multi-negocio de Control de Pedidos: paneles, Google Drive por negocio y WhatsApp con OpenWA.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:packages": "npm run build -w @pedidos/shared && npm run build -w @pedidos/google-drive && npm run build -w @pedidos/whatsapp",
+    "build:apps": "npm run build -w @pedidos/api && npm run build -w @pedidos/worker && npm run build -w @pedidos/web",
+    "build": "npm run build:packages && npm run build:apps",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run start:dev -w @pedidos/api",
+    "dev:web": "npm run dev -w @pedidos/web",
+    "dev:worker": "npm run start:dev -w @pedidos/worker",
+    "db:generate": "npm run prisma:generate -w @pedidos/api",
+    "db:migrate": "npm run prisma:migrate -w @pedidos/api",
+    "db:seed": "npm run prisma:seed -w @pedidos/api"
+  }
+}

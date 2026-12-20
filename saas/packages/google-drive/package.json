@@ -1,0 +1,28 @@
+{
+  "name": "@pedidos/google-drive",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cliente de Google Sheets/Drive, esquema de hoja v2 y cifrado de tokens.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pedidos/shared": "*",
+    "googleapis": "140.0.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

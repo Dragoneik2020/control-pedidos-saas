@@ -1,6 +1,6 @@
 # packages/
 
-Librerías compartidas del monorepo (se crean en la Fase 1):
+Librerías compartidas del monorepo (compiladas a CommonJS en `dist/`):
 
 | Carpeta | Contenido |
 |---|---|

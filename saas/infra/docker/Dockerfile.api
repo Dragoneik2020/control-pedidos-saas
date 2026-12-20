@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# Imagen de la API NestJS + Prisma. Contexto de build: saas/
+FROM node:24-bookworm-slim AS base
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+COPY apps/worker/package.json ./apps/worker/
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/google-drive/package.json ./packages/google-drive/
+COPY packages/whatsapp/package.json ./packages/whatsapp/
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build -w @pedidos/shared \
+  && npm run build -w @pedidos/google-drive \
+  && npm run build -w @pedidos/whatsapp \
+  && npx prisma generate --schema apps/api/prisma/schema.prisma \
+  && npm run build -w @pedidos/api
+
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=build --chown=node:node /app/apps/api/prisma ./apps/api/prisma
+COPY --from=build --chown=node:node /app/packages/shared/package.json ./packages/shared/package.json
+COPY --from=build --chown=node:node /app/packages/shared/dist ./packages/shared/dist
+COPY --from=build --chown=node:node /app/packages/google-drive/package.json ./packages/google-drive/package.json
+COPY --from=build --chown=node:node /app/packages/google-drive/dist ./packages/google-drive/dist
+COPY --from=build --chown=node:node /app/packages/whatsapp/package.json ./packages/whatsapp/package.json
+COPY --from=build --chown=node:node /app/packages/whatsapp/dist ./packages/whatsapp/dist
+EXPOSE 3001
+USER node
+# Aplica migraciones versionadas antes de levantar la API (nunca `db push` en producción).
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy --schema apps/api/prisma/schema.prisma && node apps/api/dist/main.js"]
