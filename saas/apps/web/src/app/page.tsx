@@ -1,6 +1,37 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 
-export default function HomePage() {
+const INTERNAL_API = (process.env.API_INTERNAL_URL ?? process.env.API_URL ?? 'http://localhost:3001').replace(
+  /\/+$/,
+  '',
+);
+const PUBLIC_API = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+
+interface SessionUser {
+  name: string | null;
+  email: string;
+}
+
+/** Lee la sesión desde la API reenviando la cookie del navegador. */
+async function getSessionUser(): Promise<SessionUser | null> {
+  try {
+    const cookie = (await cookies()).toString();
+    if (!cookie) return null;
+    const res = await fetch(`${INTERNAL_API}/api/v1/auth/me`, {
+      headers: { cookie },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user: SessionUser };
+    return data.user;
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage() {
+  const user = await getSessionUser();
+
   return (
     <div className="shell">
       <header className="wrap topbar">
@@ -12,7 +43,7 @@ export default function HomePage() {
         </span>
         <span className="pill">
           <span className="pill-dot" aria-hidden="true" />
-          Despliegue inicial
+          {user ? (user.name ?? user.email) : 'Despliegue inicial'}
         </span>
       </header>
 
@@ -26,12 +57,27 @@ export default function HomePage() {
               siendo tuyos: viven en la hoja de Google Drive de tu negocio.
             </p>
             <div className="actions">
-              <Link className="button button-primary" href="/login">
-                Entrar con Google
-              </Link>
-              <Link className="button button-ghost" href="/admin">
-                Panel de administración
-              </Link>
+              {user ? (
+                <>
+                  <form action={`${PUBLIC_API}/api/v1/auth/logout`} method="post">
+                    <button className="button button-primary" type="submit">
+                      Cerrar sesión
+                    </button>
+                  </form>
+                  <Link className="button button-ghost" href="/admin">
+                    Panel de administración
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link className="button button-primary" href="/login">
+                    Entrar con Google
+                  </Link>
+                  <Link className="button button-ghost" href="/admin">
+                    Panel de administración
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 

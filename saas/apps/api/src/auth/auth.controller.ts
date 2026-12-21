@@ -73,13 +73,14 @@ export class AuthController {
     return { user: { id: user.id, email: user.email, name: user.name } };
   }
 
-  /** Cierra la sesión actual. */
+  /** Cierra la sesión actual y vuelve al inicio. */
   @Post('logout')
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ ok: true }> {
+  async logout(@Req() req: Request, @Res() res: Response): Promise<void> {
+    const config = getConfig();
     const token = readSessionToken(req);
     if (token) await this.auth.revokeSession(token);
     res.clearCookie(SESSION_COOKIE, { path: '/' });
-    return { ok: true };
+    res.redirect(config.APP_URL);
   }
 }
 
