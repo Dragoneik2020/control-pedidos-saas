@@ -84,9 +84,10 @@ Internet (HTTPS :443)
    - Compose Path: `saas/infra/docker-compose.prod.yml`.
    - Watch Paths: `saas/**` (evita redeploys por cambios en la app antigua de
      Apps Script).
-   - Auto Deploy: activar si se quiere desplegar al hacer push.
-   - Si la versión de Dokploy lo ofrece, activar **Isolated Deployments** para
-     que la red del compose no se comparta con otras apps del VPS.
+   - Auto Deploy: activar si se quiere desplegar al hacer push. Recomendado en VPS chico: desplegar cuando el workflow `Build SaaS images` ya haya publicado las imagenes en GHCR (el compose hace pull, no build).
+   - Si la version de Dokploy lo ofrece, activar **Isolated Deployments** para que la red del compose no se comparta con otras apps del VPS.
+   - **Imagenes (recomendado para VPS chicos):** `saas/infra/docker-compose.prod.yml` usa `ghcr.io/dragoneik2020/control-pedidos-saas-{api,web,worker}:latest`, publicadas por `.github/workflows/build-saas-images.yml`. Asi el VPS solo hace pull y no compila Next/Nest. Para compilar en la maquina, usar `docker-compose.prod.yml` + `docker-compose.build.yml`. Si el paquete GHCR es privado, configurar registry auth en Dokploy o hacerlo publico.
+
 4. **Environment**: pegar las variables de `saas/infra/.env.production.example`
    (misma lista que `.env.example`, con valores de producción) con valores reales:
    - `NODE_ENV=production`, `APP_URL` y `API_URL` =

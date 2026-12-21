@@ -40,43 +40,49 @@ gestionar pedidos desde el panel, con datos en su hoja.
 
 ### Base técnica
 
-- [ ] `T-101` Monorepo con workspaces: `apps/api` (NestJS + Prisma), `apps/web`
+- [x] `T-101` Monorepo con workspaces: `apps/api` (NestJS + Prisma), `apps/web`
       (Next.js), `apps/worker`, `packages/shared`, `packages/google-drive`.
-- [ ] `T-102` `docker-compose.dev.yml` con Postgres 16 y Redis 7; `.env.example`;
+- [x] `T-102` `docker-compose.dev.yml` con Postgres 16 y Redis 7; `.env.example`;
       scripts de desarrollo (`npm run dev`, migraciones, seed).
-- [ ] `T-103` Esquema Prisma de la Fase 1: `plans`, `tenants`, `users`,
+- [x] `T-103` Esquema Prisma de la Fase 1: `plans`, `tenants`, `users`,
       `platform_users`, `memberships`, `auth_sessions`, `google_connections`,
       `tenant_sheets`, `tenant_settings`, `whatsapp_templates`,
       `tenant_order_index`, `usage_counters`, `audit_log`, `idempotency_keys`.
       Seed de planes `trial`/`basico`/`pro` y usuario `platform_admin`.
-- [ ] `T-104` Auth OIDC Google + sesiones propias (cookie HttpOnly + CSRF) +
+- [x] `T-104` Auth OIDC Google + sesiones propias (cookie HttpOnly + CSRF) +
       guards de membresía/rol + `GET /me`.
-- [ ] `T-105` Módulo de cifrado de tokens y servicio de conexión Google
+- [x] `T-105` Módulo de cifrado de tokens y servicio de conexión Google
       (connect/callback/status/disconnect) con auditoría.
 
 ### Google Drive y pedidos
 
-- [ ] `T-106` `packages/google-drive`: esquema v2, crear hoja, validar,
+- [x] `T-106` `packages/google-drive`: esquema v2, crear hoja, validar,
       reparar, leer (Pedidos/Historial/_meta), escribir pedido en bloque,
       mover entre pestañas, marcar pagado; normalización de fechas y montos.
-- [ ] `T-107` Endpoints de Drive: status, connect, callback, sheets (crear),
+- [x] `T-107` Endpoints de Drive: status, connect, callback, sheets (crear),
       attach, verify, repair.
-- [ ] `T-108` Servicio de pedidos con lock por tenant, generación de ID con
+- [x] `T-108` Servicio de pedidos con lock por tenant, generación de ID con
       `next_order_seq`, límites de plan, `Idempotency-Key` y auditoría.
-- [ ] `T-109` Endpoints de pedidos: listar, crear, detalle, editar, cambiar
+- [x] `T-109` Endpoints de pedidos: listar, crear, detalle, editar, cambiar
       estado, pagado, eliminar, sync y agenda.
-- [ ] `T-110` Caché `tenant_order_index` + reconciliación desde hoja + estado
+- [x] `T-110` Caché `tenant_order_index` + reconciliación desde hoja + estado
       de frescura.
-- [ ] `T-111` Endpoints de configuración: estados, plantillas, datos del
+- [x] `T-111` Endpoints de configuración: estados, plantillas, datos del
       negocio; y de equipo (miembros e invitaciones).
-- [ ] `T-112` Onboarding y panel del negocio: login, crear negocio, asistente
+- [x] `T-112` Onboarding y panel del negocio: login, crear negocio, asistente
       Drive, pedidos activos, historial, agenda, formulario, configuración.
-- [ ] `T-113` Pruebas: unitarias de fechas/IDs/límites, integración de
+- [x] `T-113` Pruebas: unitarias de fechas/IDs/límites, integración de
       aislamiento entre tenants, flujo crear pedido contra hoja simulada.
-- [ ] `T-114` Despliegue staging en Dokploy (VPS): Dockerfiles de `web`, `api`
+- [~] `T-114` Despliegue staging en Dokploy (VPS): Dockerfiles de `web`, `api`
       y `worker`, `docker-compose.prod.yml`, variables en Environment, dominio
       `pedidos.rincon-z.cl` con HTTPS (Let's Encrypt) y path `/api`, backups
-      iniciales de Postgres y monitoreo básico (ver `infra/DOKPLOY.md`).
+      iniciales de Postgres y monitoreo basico (ver `infra/DOKPLOY.md`).
+      Estado: servicio creado en Dokploy, Environment/Dominios configurados,
+      DNS apuntando. El build en VPS (2 GB RAM) satura el servidor y tumba
+      Dokploy; se migro el compose a imagenes precompiladas GHCR (workflow
+      `.github/workflows/build-saas-images.yml`) para desplegar por pull.
+      Pendiente: confirmar paquete GHCR accesible para Dokploy, redeploy
+      exitoso y verificacion /healthz /readyz /login.
 
 **Criterio de salida:** un usuario nuevo crea su negocio, conecta su Google,
 crea su hoja, registra/edita/entrega pedidos y los ve reflejados en su Google

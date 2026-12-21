@@ -1,8 +1,13 @@
-# Compose de producción para Dokploy (ADR-017).
+﻿# Compose de producciA3n para Dokploy (ADR-017).
 # Contexto de build: saas/ (los Dockerfiles viven en infra/docker/).
-# Dokploy guarda la pestaña Environment en un .env junto a este archivo:
+# Dokploy guarda la pestaA�a Environment en un .env junto a este archivo:
 # los servicios api/worker lo cargan con env_file y postgres/web usan ${VAR}.
-# OpenWA NO se incluye aquí: ya corre como servicio aparte en Dokploy.
+# OpenWA NO se incluye aquA-: ya corre como servicio aparte en Dokploy.
+#
+# Por defecto usa imA�genes precompiladas en GHCR (publicadas por
+# .github/workflows/build-saas-images.yml) para no compilar en el VPS.
+# Para forzar build local (VPS con recursos suficientes), usa:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.build.yml up -d --build
 
 name: control-pedidos-saas-prod
 
@@ -38,9 +43,8 @@ services:
       retries: 10
 
   api:
-    build:
-      context: ..
-      dockerfile: infra/docker/Dockerfile.api
+    image: ${SAAS_IMAGE_REGISTRY:-ghcr.io/dragoneik2020/control-pedidos-saas}-api:${SAAS_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     env_file:
       - .env
@@ -68,9 +72,8 @@ services:
       start_period: 30s
 
   worker:
-    build:
-      context: ..
-      dockerfile: infra/docker/Dockerfile.worker
+    image: ${SAAS_IMAGE_REGISTRY:-ghcr.io/dragoneik2020/control-pedidos-saas}-worker:${SAAS_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     env_file:
       - .env
@@ -83,9 +86,8 @@ services:
         condition: service_healthy
 
   web:
-    build:
-      context: ..
-      dockerfile: infra/docker/Dockerfile.web
+    image: ${SAAS_IMAGE_REGISTRY:-ghcr.io/dragoneik2020/control-pedidos-saas}-web:${SAAS_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     environment:
       NODE_ENV: production
