@@ -1,180 +1,75 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
+import { apiGet, formatClp } from '../../lib/api';
+import type { OrdersListResult, TenantPanelData } from '../../lib/panel-types';
+import OrderCard from './order-card';
 
-const INTERNAL_API = (process.env.API_INTERNAL_URL ?? process.env.API_URL ?? 'http://localhost:3001').replace(
-  /\/+$/,
-  '',
-);
-const PUBLIC_API = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
-
-interface TenantPanelData {
-  tenant: {
-    id: string;
-    name: string;
-    slug: string;
-    status: string;
-    timezone: string;
-    countryCode: string;
-    plan: { code: string; name: string };
-  };
-  role: string;
-}
-
-interface DriveStatus {
-  connected: boolean;
-  googleEmail: string | null;
-  status: string;
-  sheet: { spreadsheetId: string; schemaVersion: number; status: string } | null;
-}
-
-export const metadata: Metadata = { title: 'Panel del negocio' };
-
-const ROLE_LABEL: Record<string, string> = {
-  owner: 'Dueño',
-  admin: 'Administrador',
-  operator: 'Operador',
-};
-
-const DRIVE_NOTICE: Record<string, { text: string; ok: boolean }> = {
-  conectado: { text: 'Google Drive conectado correctamente.', ok: true },
-  'hoja-creada': { text: 'Hoja de pedidos creada y vinculada.', ok: true },
-  cancelado: { text: 'Cancelaste la conexión con Google.', ok: false },
-  error: { text: 'No se pudo completar la conexión con Google. Inténtalo de nuevo.', ok: false },
-};
-
-export default async function TenantPanelPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<{ drive?: string }>;
-}) {
+export default async function ActivosPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { drive: driveParam } = await searchParams;
-  const cookie = (await cookies()).toString();
+  const tenantRes = await apiGet<TenantPanelData>(`/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`);
+  if (!tenantRes.ok || !tenantRes.data) notFound();
+  const tenant = tenantRes.data.tenant;
 
-  const res = await fetch(`${INTERNAL_API}/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`, {
-    headers: { cookie },
-    cache: 'no-store',
-  });
-  if (!res.ok) notFound();
-  const { tenant, role } = (await res.json()) as TenantPanelData;
+  const orders = await apiGet<OrdersListResult>(`/api/v1/tenants/${tenant.id}/orders?scope=active`);
 
-  const statusRes = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/google/status`, {
-    headers: { cookie },
-    cache: 'no-store',
-  });
-  const drive = statusRes.ok ? ((await statusRes.json()) as DriveStatus) : null;
-  const notice = driveParam ? DRIVE_NOTICE[driveParam] : undefined;
-
-  async function createSheet(): Promise<void> {
-    'use server';
-    const cookieHeader = (await cookies()).toString();
-    const created = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/drive/sheets`, {
-      method: 'POST',
-      headers: { cookie: cookieHeader },
-      cache: 'no-store',
-    });
-    redirect(`/${tenant.slug}?drive=${created.ok ? 'hoja-creada' : 'error'}`);
+  if (!orders.ok || !orders.data) {
+    return (
+      <section className="panel-card panel-wide">
+        <h2>Pedidos activos</h2>
+        <span className="pill pill-warn">Drive pendiente</span>
+        <p>Conecta tu Google Drive y crea la hoja de pedidos para empezar a registrar pedidos.</p>
+        <Link className="button button-primary" href={`/${slug}/configuracion`}>
+          Ir a configuración
+        </Link>
+      </section>
+    );
   }
 
+  const items = orders.data.items;
+  const completados = items.filter((o) => o.status === 'Completado').length;
+  const porCobrar = items.filter((o) => !o.paid).reduce((sum, o) => sum + o.amount * o.quantity, 0);
+
   return (
-    <div className="shell">
-      <header className="wrap topbar">
-        <Link className="brand" href="/" style={{ textDecoration: 'none' }}>
-          <span className="brand-mark" aria-hidden="true">
-            P
-          </span>
-          Control de Pedidos
-        </Link>
-        <span className="pill">
-          <span className="pill-dot" aria-hidden="true" />
-          {tenant.name}
-        </span>
-      </header>
+    <>
+      <p className="eyebrow">Pedidos activos</p>
+      <h1 className="panel-title">Tu día, en orden.</h1>
 
-      <main className="wrap hero">
-        <p className="eyebrow">Panel del negocio</p>
-        <h1>{tenant.name}</h1>
-        <p className="lead">
-          Bienvenido a tu panel. Aquí gestionarás tus pedidos, la agenda y la conexión con tu hoja de
-          Google Drive.
+      <div className="kpi-grid">
+        <div className="kpi">
+          <span className="kpi-value">{items.length}</span>
+          <span className="kpi-label">Activos</span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-value">{completados}</span>
+          <span className="kpi-label">Listos</span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-value">{formatClp(porCobrar)}</span>
+          <span className="kpi-label">Por cobrar</span>
+        </div>
+      </div>
+
+      {orders.data.issues.length > 0 ? (
+        <p className="notice notice-error" role="status">
+          La hoja tiene {orders.data.issues.length} problema(s): {orders.data.issues[0].message}{' '}
+          <Link href={`/${slug}/configuracion`}>Revisar en configuración</Link>
         </p>
+      ) : null}
 
-        {notice ? (
-          <p className={notice.ok ? 'notice notice-ok' : 'notice notice-error'} role="status">
-            {notice.text}
-          </p>
-        ) : null}
-
-        <div className="panel-grid">
-          <section className="panel-card">
-            <h2>Google Drive</h2>
-            {drive?.connected ? (
-              <>
-                <span className="pill pill-ok">Conectado</span>
-                <p>{drive.googleEmail ?? 'Cuenta de Google conectada'}</p>
-                {drive.sheet ? (
-                  <p>
-                    Hoja vinculada (esquema v{drive.sheet.schemaVersion}) ·{' '}
-                    <a
-                      href={`https://docs.google.com/spreadsheets/d/${drive.sheet.spreadsheetId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Abrir en Google Sheets
-                    </a>
-                  </p>
-                ) : (
-                  <form action={createSheet}>
-                    <button className="button button-primary" type="submit">
-                      Crear hoja de pedidos
-                    </button>
-                  </form>
-                )}
-              </>
-            ) : (
-              <>
-                <span className="pill pill-warn">Sin conectar</span>
-                <p>Conecta tu cuenta de Google para crear la hoja de pedidos del negocio.</p>
-                <a
-                  className="button button-primary"
-                  href={`${PUBLIC_API}/api/v1/tenants/${tenant.id}/google/connect`}
-                >
-                  Conectar Google Drive
-                </a>
-              </>
-            )}
-          </section>
-
-          <section className="panel-card">
-            <h2>Pedidos</h2>
-            <span className="pill">0 activos</span>
-            <p>
-              {drive?.sheet
-                ? 'Tu hoja está lista: el registro de pedidos llega en la siguiente entrega.'
-                : 'Conecta Drive y crea tu hoja para empezar a registrar pedidos.'}
-            </p>
-          </section>
-
-          <section className="panel-card">
-            <h2>Configuración</h2>
-            <span className="pill">{tenant.plan.name}</span>
-            <p>
-              Zona horaria: {tenant.timezone} · País: {tenant.countryCode} · Tu rol:{' '}
-              {ROLE_LABEL[role] ?? role}
-            </p>
-          </section>
+      {items.length === 0 ? (
+        <section className="panel-card panel-wide">
+          <h2>Sin pedidos activos</h2>
+          <p>Cuando registres un pedido aparecerá aquí, ordenado por fecha de entrega.</p>
+        </section>
+      ) : (
+        <div className="order-list">
+          {[...items]
+            .sort((a, b) => (a.deliveryDate ?? '9999').localeCompare(b.deliveryDate ?? '9999'))
+            .map((order) => (
+              <OrderCard key={order.id} order={order} />
+            ))}
         </div>
-
-        <div className="actions">
-          <Link className="button button-ghost" href="/">
-            Volver al inicio
-          </Link>
-        </div>
-      </main>
-    </div>
+      )}
+    </>
   );
 }

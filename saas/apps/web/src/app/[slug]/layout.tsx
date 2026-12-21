@@ -1,0 +1,50 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { apiGet } from '../../lib/api';
+import type { TenantPanelData } from '../../lib/panel-types';
+import PanelNav from './panel-nav';
+
+export const metadata: Metadata = { title: 'Panel del negocio' };
+
+export default async function TenantLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const res = await apiGet<TenantPanelData>(`/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`);
+  if (!res.ok || !res.data) notFound();
+  const { tenant } = res.data;
+
+  return (
+    <div className="shell">
+      <header className="wrap topbar">
+        <Link className="brand" href="/" style={{ textDecoration: 'none' }}>
+          <span className="brand-mark" aria-hidden="true">
+            P
+          </span>
+          Control de Pedidos
+        </Link>
+        <span className="pill">
+          <span className="pill-dot" aria-hidden="true" />
+          {tenant.name}
+        </span>
+      </header>
+      <main className="wrap panel-main">{children}</main>
+      <PanelNav slug={slug} />
+      <footer className="wrap footer">
+        <div className="footer-row">
+          <span>
+            {tenant.name} · {tenant.plan.name}
+          </span>
+          <span>
+            Estado del servicio: <Link href="/api/v1/healthz">/api/v1/healthz</Link>
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}

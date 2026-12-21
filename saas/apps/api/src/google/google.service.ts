@@ -172,6 +172,24 @@ export class GoogleService {
     };
   }
 
+  /** Cliente de hoja autorizado del negocio (exige Drive conectado y hoja vinculada). */
+  async getSheetClient(
+    tenantId: string,
+  ): Promise<{ client: TenantSheetsClient; spreadsheetId: string }> {
+    const connection = await this.prisma.googleConnection.findUnique({ where: { tenantId } });
+    if (!connection || connection.status !== 'connected' || connection.revokedAt) {
+      throw new BadRequestException('Google Drive no está conectado.');
+    }
+    const sheet = await this.prisma.tenantSheet.findFirst({
+      where: { tenantId },
+      orderBy: { installedAt: 'desc' },
+    });
+    if (!sheet) throw new BadRequestException('El negocio no tiene hoja de pedidos.');
+    const auth = this.authorizedClient(connection);
+    const { sheets } = createGoogleClients(auth);
+    return { client: new TenantSheetsClient(sheets), spreadsheetId: sheet.spreadsheetId };
+  }
+
   /** Cliente OAuth autorizado con el refresh token cifrado del negocio. */
   private authorizedClient(connection: GoogleConnection) {
     const config = getConfig();

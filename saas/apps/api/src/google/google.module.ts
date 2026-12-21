@@ -7,5 +7,6 @@ import { GoogleService } from './google.service';
   imports: [AuthModule],
   controllers: [GoogleController],
   providers: [GoogleService],
+  exports: [GoogleService],
 })
 export class GoogleModule {}
