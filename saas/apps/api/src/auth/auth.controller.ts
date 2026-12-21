@@ -2,15 +2,33 @@ import { Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/
 import type { Request, Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { getConfig } from '../config';
+import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, SESSION_TTL_MS } from './auth.service';
 
 export const SESSION_COOKIE = 'saas_session';
 const STATE_COOKIE = 'saas_oauth_state';
 const STATE_PATH = '/api/v1/auth/google';
 
+interface MeMembership {
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  role: string;
+  status: string;
+}
+
+interface MeResponse {
+  user: { id: string; email: string; name: string | null; avatarUrl: string | null };
+  platformRole: string | null;
+  memberships: MeMembership[];
+}
+
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /** Inicia el flujo OAuth: redirige a Google con un state anti-CSRF en cookie. */
   @Get('google')
@@ -64,13 +82,31 @@ export class AuthController {
     }
   }
 
-  /** Usuario de la sesión actual. */
+  /** Usuario de la sesión actual con sus membresías activas. */
   @Get('me')
-  async me(@Req() req: Request): Promise<{ user: { id: string; email: string; name: string | null } }> {
+  async me(@Req() req: Request): Promise<MeResponse> {
     const token = readSessionToken(req);
     const user = token ? await this.auth.findSessionUser(token) : null;
     if (!user) throw new UnauthorizedException('Sesión inválida o expirada.');
-    return { user: { id: user.id, email: user.email, name: user.name } };
+    const [memberships, platformUser] = await Promise.all([
+      this.prisma.membership.findMany({
+        where: { userId: user.id, status: 'active' },
+        include: { tenant: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.platformUser.findUnique({ where: { userId: user.id } }),
+    ]);
+    return {
+      user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl },
+      platformRole: platformUser?.role ?? null,
+      memberships: memberships.map((m) => ({
+        tenantId: m.tenantId,
+        tenantSlug: m.tenant.slug,
+        tenantName: m.tenant.name,
+        role: m.role,
+        status: m.status,
+      })),
+    };
   }
 
   /** Cierra la sesión actual y vuelve al inicio. */

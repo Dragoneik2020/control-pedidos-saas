@@ -12,8 +12,19 @@ interface SessionUser {
   email: string;
 }
 
+interface Membership {
+  tenantSlug: string;
+  tenantName: string;
+  role: string;
+}
+
+interface MeResponse {
+  user: SessionUser;
+  memberships: Membership[];
+}
+
 /** Lee la sesión desde la API reenviando la cookie del navegador. */
-async function getSessionUser(): Promise<SessionUser | null> {
+async function getSession(): Promise<MeResponse | null> {
   try {
     const cookie = (await cookies()).toString();
     if (!cookie) return null;
@@ -22,15 +33,16 @@ async function getSessionUser(): Promise<SessionUser | null> {
       cache: 'no-store',
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { user: SessionUser };
-    return data.user;
+    return (await res.json()) as MeResponse;
   } catch {
     return null;
   }
 }
 
 export default async function HomePage() {
-  const user = await getSessionUser();
+  const session = await getSession();
+  const user = session?.user ?? null;
+  const membership = session?.memberships[0] ?? null;
 
   return (
     <div className="shell">
@@ -59,14 +71,20 @@ export default async function HomePage() {
             <div className="actions">
               {user ? (
                 <>
+                  {membership ? (
+                    <Link className="button button-primary" href={`/${membership.tenantSlug}`}>
+                      Ir a mi negocio
+                    </Link>
+                  ) : (
+                    <Link className="button button-primary" href="/onboarding">
+                      Crear mi negocio
+                    </Link>
+                  )}
                   <form action={`${PUBLIC_API}/api/v1/auth/logout`} method="post">
-                    <button className="button button-primary" type="submit">
+                    <button className="button button-ghost" type="submit">
                       Cerrar sesión
                     </button>
                   </form>
-                  <Link className="button button-ghost" href="/admin">
-                    Panel de administración
-                  </Link>
                 </>
               ) : (
                 <>
