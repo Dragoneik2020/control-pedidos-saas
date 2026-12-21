@@ -9,6 +9,7 @@ name: control-pedidos-saas-prod
 services:
   postgres:
     image: postgres:16-alpine
+    pull_policy: always
     restart: unless-stopped
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-pedidos}"
@@ -25,6 +26,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    pull_policy: always
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
