@@ -394,6 +394,24 @@ h1 {
   color: #79d99a;
 }
 
+.notice {
+  margin-top: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  font-size: 0.92rem;
+}
+
+.notice-ok {
+  border-color: rgba(121, 217, 154, 0.45);
+  color: #79d99a;
+}
+
+.notice-error {
+  border-color: rgba(242, 184, 181, 0.4);
+  color: #f2b8b5;
+}
+
 @media (max-width: 860px) {
   .hero-grid {
     grid-template-columns: 1fr;

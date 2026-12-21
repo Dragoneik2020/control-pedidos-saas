@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 const INTERNAL_API = (process.env.API_INTERNAL_URL ?? process.env.API_URL ?? 'http://localhost:3001').replace(
   /\/+$/,
   '',
 );
+const PUBLIC_API = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
 
 interface TenantPanelData {
   tenant: {
@@ -21,6 +22,13 @@ interface TenantPanelData {
   role: string;
 }
 
+interface DriveStatus {
+  connected: boolean;
+  googleEmail: string | null;
+  status: string;
+  sheet: { spreadsheetId: string; schemaVersion: number; status: string } | null;
+}
+
 export const metadata: Metadata = { title: 'Panel del negocio' };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -29,14 +37,48 @@ const ROLE_LABEL: Record<string, string> = {
   operator: 'Operador',
 };
 
-export default async function TenantPanelPage({ params }: { params: Promise<{ slug: string }> }) {
+const DRIVE_NOTICE: Record<string, { text: string; ok: boolean }> = {
+  conectado: { text: 'Google Drive conectado correctamente.', ok: true },
+  'hoja-creada': { text: 'Hoja de pedidos creada y vinculada.', ok: true },
+  cancelado: { text: 'Cancelaste la conexión con Google.', ok: false },
+  error: { text: 'No se pudo completar la conexión con Google. Inténtalo de nuevo.', ok: false },
+};
+
+export default async function TenantPanelPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ drive?: string }>;
+}) {
   const { slug } = await params;
+  const { drive: driveParam } = await searchParams;
+  const cookie = (await cookies()).toString();
+
   const res = await fetch(`${INTERNAL_API}/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`, {
-    headers: { cookie: (await cookies()).toString() },
+    headers: { cookie },
     cache: 'no-store',
   });
   if (!res.ok) notFound();
   const { tenant, role } = (await res.json()) as TenantPanelData;
+
+  const statusRes = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/google/status`, {
+    headers: { cookie },
+    cache: 'no-store',
+  });
+  const drive = statusRes.ok ? ((await statusRes.json()) as DriveStatus) : null;
+  const notice = driveParam ? DRIVE_NOTICE[driveParam] : undefined;
+
+  async function createSheet(): Promise<void> {
+    'use server';
+    const cookieHeader = (await cookies()).toString();
+    const created = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/drive/sheets`, {
+      method: 'POST',
+      headers: { cookie: cookieHeader },
+      cache: 'no-store',
+    });
+    redirect(`/${tenant.slug}?drive=${created.ok ? 'hoja-creada' : 'error'}`);
+  }
 
   return (
     <div className="shell">
@@ -61,20 +103,60 @@ export default async function TenantPanelPage({ params }: { params: Promise<{ sl
           Google Drive.
         </p>
 
+        {notice ? (
+          <p className={notice.ok ? 'notice notice-ok' : 'notice notice-error'} role="status">
+            {notice.text}
+          </p>
+        ) : null}
+
         <div className="panel-grid">
           <section className="panel-card">
             <h2>Google Drive</h2>
-            <span className="pill pill-warn">Sin conectar</span>
-            <p>
-              Conecta tu cuenta de Google para crear la hoja de pedidos. Sin este paso no se pueden
-              registrar pedidos.
-            </p>
+            {drive?.connected ? (
+              <>
+                <span className="pill pill-ok">Conectado</span>
+                <p>{drive.googleEmail ?? 'Cuenta de Google conectada'}</p>
+                {drive.sheet ? (
+                  <p>
+                    Hoja vinculada (esquema v{drive.sheet.schemaVersion}) ·{' '}
+                    <a
+                      href={`https://docs.google.com/spreadsheets/d/${drive.sheet.spreadsheetId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Abrir en Google Sheets
+                    </a>
+                  </p>
+                ) : (
+                  <form action={createSheet}>
+                    <button className="button button-primary" type="submit">
+                      Crear hoja de pedidos
+                    </button>
+                  </form>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="pill pill-warn">Sin conectar</span>
+                <p>Conecta tu cuenta de Google para crear la hoja de pedidos del negocio.</p>
+                <a
+                  className="button button-primary"
+                  href={`${PUBLIC_API}/api/v1/tenants/${tenant.id}/google/connect`}
+                >
+                  Conectar Google Drive
+                </a>
+              </>
+            )}
           </section>
 
           <section className="panel-card">
             <h2>Pedidos</h2>
             <span className="pill">0 activos</span>
-            <p>Tus pedidos aparecerán aquí en cuanto conectes Drive y registres el primero.</p>
+            <p>
+              {drive?.sheet
+                ? 'Tu hoja está lista: el registro de pedidos llega en la siguiente entrega.'
+                : 'Conecta Drive y crea tu hoja para empezar a registrar pedidos.'}
+            </p>
           </section>
 
           <section className="panel-card">
