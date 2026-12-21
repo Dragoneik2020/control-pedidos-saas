@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Iniciar sesión' };
+export const metadata: Metadata = { title: 'Iniciar sesiÃ³n' };
 
 export default function LoginPage() {
   return (
@@ -17,10 +17,10 @@ export default function LoginPage() {
       <main className="wrap simple-page">
         <section className="simple-card">
           <p className="eyebrow">Acceso</p>
-          <h1>Iniciar sesión con Google</h1>
+          <h1>Iniciar sesiÃ³n con Google</h1>
           <p>
-            El acceso con tu cuenta de Google se habilita en la siguiente entrega de la Fase 1, junto con la
-            creación del negocio y el asistente de configuración de Drive.
+            El acceso con tu cuenta de Google se habilita en  , 
+            creaciÃ³n del  y el Ã³n de 
           </p>
           <Link className="back-link" href="/">
             Volver al inicio
@@ -30,3 +30,4 @@ export default function LoginPage() {
     </div>
   );
 }
+
