@@ -1,0 +1,12 @@
+# Override para correr el stack en local sin chocar con otros proyectos.
+# Publica la web en el puerto 3005 del host (internamente sigue escuchando en 3000).
+#
+# Uso:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d
+#
+# Luego abre: http://localhost:3005
+
+services:
+  web:
+    ports:
+      - "3005:3000"
