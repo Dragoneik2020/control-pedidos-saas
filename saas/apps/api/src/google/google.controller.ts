@@ -60,4 +60,11 @@ export class GoogleController {
   ): Promise<{ spreadsheetId: string; spreadsheetUrl: string | null; title: string }> {
     return this.google.createSheet(user.id, tenantId);
   }
+
+  /** Desconecta la cuenta de Google del negocio (solo dueño). */
+  @Post('tenants/:tenantId/google/disconnect')
+  @UseGuards(AuthGuard)
+  async disconnect(@CurrentUser() user: User, @Param('tenantId') tenantId: string): Promise<{ ok: true }> {
+    return this.google.disconnect(user.id, tenantId);
+  }
 }

@@ -12,6 +12,7 @@ const ROLE_LABEL: Record<string, string> = {
 const DRIVE_NOTICE: Record<string, { text: string; ok: boolean }> = {
   conectado: { text: 'Google Drive conectado correctamente.', ok: true },
   'hoja-creada': { text: 'Hoja de pedidos creada y vinculada.', ok: true },
+  desconectado: { text: 'Cuenta de Google desconectada.', ok: true },
   cancelado: { text: 'Cancelaste la conexión con Google.', ok: false },
   error: { text: 'No se pudo completar la conexión con Google. Inténtalo de nuevo.', ok: false },
 };
@@ -42,6 +43,17 @@ export default async function ConfiguracionPage({
       cache: 'no-store',
     });
     redirect(`/${slug}/configuracion?drive=${created.ok ? 'hoja-creada' : 'error'}`);
+  }
+
+  async function disconnectDrive(): Promise<void> {
+    'use server';
+    const cookieHeader = (await cookies()).toString();
+    const done = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/google/disconnect`, {
+      method: 'POST',
+      headers: { cookie: cookieHeader },
+      cache: 'no-store',
+    });
+    redirect(`/${slug}/configuracion?drive=${done.ok ? 'desconectado' : 'error'}`);
   }
 
   return (
@@ -80,6 +92,11 @@ export default async function ConfiguracionPage({
                   </button>
                 </form>
               )}
+              <form action={disconnectDrive}>
+                <button className="button button-ghost" type="submit">
+                  Desconectar cuenta
+                </button>
+              </form>
             </>
           ) : (
             <>

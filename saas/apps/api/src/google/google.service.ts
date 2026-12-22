@@ -172,6 +172,24 @@ export class GoogleService {
     };
   }
 
+  /** Desconecta Drive: revoca el token en Google (mejor esfuerzo) y marca la conexión. */
+  async disconnect(userId: string, tenantId: string): Promise<{ ok: true }> {
+    await this.requireMembership(userId, tenantId, ['owner']);
+    const connection = await this.prisma.googleConnection.findUnique({ where: { tenantId } });
+    if (!connection || connection.revokedAt) return { ok: true };
+    try {
+      const client = this.authorizedClient(connection);
+      await client.revokeCredentials();
+    } catch {
+      // Mejor esfuerzo: si Google no responde, igual desconectamos localmente.
+    }
+    await this.prisma.googleConnection.update({
+      where: { tenantId },
+      data: { status: 'revoked', revokedAt: new Date() },
+    });
+    return { ok: true };
+  }
+
   /** Cliente de hoja autorizado del negocio (exige Drive conectado y hoja vinculada). */
   async getSheetClient(
     tenantId: string,
