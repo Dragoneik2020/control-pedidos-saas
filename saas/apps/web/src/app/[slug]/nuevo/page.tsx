@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet } from '../../../lib/api';
 import type { TenantPanelData } from '../../../lib/panel-types';
-import NewOrderForm from './new-order-form';
+import OrderForm from './new-order-form';
 
 export default async function NuevoPedidoPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -16,7 +16,7 @@ export default async function NuevoPedidoPage({ params }: { params: Promise<{ sl
       <p className="eyebrow">Nuevo pedido</p>
       <h1 className="panel-title">Registrar pedido.</h1>
       <section className="panel-card panel-wide">
-        <NewOrderForm tenantId={tenant.id} slug={slug} today={today} />
+        <OrderForm tenantId={tenant.id} slug={slug} today={today} />
       </section>
       <div className="actions">
         <Link className="button button-ghost" href={`/${slug}`}>

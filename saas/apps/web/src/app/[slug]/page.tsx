@@ -8,7 +8,8 @@ export default async function ActivosPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const tenantRes = await apiGet<TenantPanelData>(`/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`);
   if (!tenantRes.ok || !tenantRes.data) notFound();
-  const tenant = tenantRes.data.tenant;
+  const { tenant, role } = tenantRes.data;
+  const canDelete = role === 'owner' || role === 'admin';
 
   const orders = await apiGet<OrdersListResult>(`/api/v1/tenants/${tenant.id}/orders?scope=active`);
 
@@ -72,7 +73,7 @@ export default async function ActivosPage({ params }: { params: Promise<{ slug: 
           {[...items]
             .sort((a, b) => (a.deliveryDate ?? '9999').localeCompare(b.deliveryDate ?? '9999'))
             .map((order) => (
-              <OrderCard key={order.id} order={order} tenantId={tenant.id} />
+              <OrderCard key={order.id} order={order} tenantId={tenant.id} slug={slug} canDelete={canDelete} />
             ))}
         </div>
       )}

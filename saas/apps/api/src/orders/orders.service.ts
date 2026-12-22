@@ -9,6 +9,7 @@ import {
   createOrderSchema,
   formatOrderId,
   markPaidSchema,
+  updateOrderSchema,
 } from '@pedidos/shared';
 import type { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,6 +17,7 @@ import { GoogleService } from '../google/google.service';
 
 export type OrderScope = 'active' | 'history' | 'all';
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
 export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;
 export type MarkPaidInput = z.infer<typeof markPaidSchema>;
 
@@ -153,6 +155,50 @@ export class OrdersService {
       paid: input.paid,
     });
     return { ...found.order, paid: input.paid };
+  }
+
+  /** Detalle de un pedido por ID. */
+  async getOne(userId: string, tenantId: string, orderId: string): Promise<OrderRecord> {
+    await this.requireAccess(userId, tenantId);
+    const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    const found = findOrder(state.orders, state.history, orderId);
+    if (!found) throw new NotFoundException('Pedido no encontrado.');
+    return found.order;
+  }
+
+  /** Edita campos del pedido (no el estado; para eso está changeStatus). */
+  async update(
+    userId: string,
+    tenantId: string,
+    orderId: string,
+    input: UpdateOrderInput,
+  ): Promise<OrderRecord> {
+    await this.requireAccess(userId, tenantId, WRITE_ROLES);
+    const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    const found = findOrder(state.orders, state.history, orderId);
+    if (!found) throw new NotFoundException('Pedido no encontrado.');
+    const { location, sheetRow, ...base } = found.order;
+    const changes = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
+    const updated = { ...base, ...changes };
+    await client.updateOrderRow({ spreadsheetId, location, row: sheetRow, order: updated });
+    return { ...updated, location, sheetRow };
+  }
+
+  /** Elimina el pedido de la hoja (no toca el contador de IDs). */
+  async remove(userId: string, tenantId: string, orderId: string): Promise<{ ok: true }> {
+    await this.requireAccess(userId, tenantId, ['owner', 'admin']);
+    const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    const found = findOrder(state.orders, state.history, orderId);
+    if (!found) throw new NotFoundException('Pedido no encontrado.');
+    await client.clearOrderRow({
+      spreadsheetId,
+      location: found.location,
+      row: found.order.sheetRow,
+    });
+    return { ok: true };
   }
 
   private async requireAccess(userId: string, tenantId: string, roles?: string[]): Promise<void> {

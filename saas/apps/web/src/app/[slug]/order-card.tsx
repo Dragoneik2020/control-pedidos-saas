@@ -8,7 +8,14 @@ const PRIORITY_CLASS: Record<string, string> = {
   Baja: 'pill',
 };
 
-export default function OrderCard({ order, tenantId }: { order: OrderItem; tenantId: string }) {
+interface OrderCardProps {
+  order: OrderItem;
+  tenantId: string;
+  slug: string;
+  canDelete: boolean;
+}
+
+export default function OrderCard({ order, tenantId, slug, canDelete }: OrderCardProps) {
   return (
     <article className="order-card">
       <header className="order-head">
@@ -27,7 +34,14 @@ export default function OrderCard({ order, tenantId }: { order: OrderItem; tenan
         <span className="order-status">{order.status}</span>
         <strong>{formatClp(order.amount * order.quantity)}</strong>
       </footer>
-      <OrderActions tenantId={tenantId} orderId={order.id} status={order.status} paid={order.paid} />
+      <OrderActions
+        tenantId={tenantId}
+        orderId={order.id}
+        status={order.status}
+        paid={order.paid}
+        editHref={`/${slug}/pedido/${encodeURIComponent(order.id)}`}
+        canDelete={canDelete}
+      />
     </article>
   );
 }

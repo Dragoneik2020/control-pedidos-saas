@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -11,7 +12,7 @@ import {
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import type { OrderRecord } from '@pedidos/google-drive';
-import { changeStatusSchema, createOrderSchema, markPaidSchema } from '@pedidos/shared';
+import { changeStatusSchema, createOrderSchema, markPaidSchema, updateOrderSchema } from '@pedidos/shared';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { OrdersService, type AgendaDay, type OrderScope, type OrdersListResult } from './orders.service';
@@ -55,6 +56,41 @@ export class OrdersController {
       throw new BadRequestException(parsed.error.issues.map((i) => i.message).join(' '));
     }
     return this.orders.create(user.id, tenantId, parsed.data);
+  }
+
+  /** Detalle de un pedido. */
+  @Get('orders/:orderId')
+  async getOne(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+    @Param('orderId') orderId: string,
+  ): Promise<OrderRecord> {
+    return this.orders.getOne(user.id, tenantId, orderId);
+  }
+
+  /** Edita campos de un pedido. */
+  @Patch('orders/:orderId')
+  async update(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+    @Param('orderId') orderId: string,
+    @Body() body: unknown,
+  ): Promise<OrderRecord> {
+    const parsed = updateOrderSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join(' '));
+    }
+    return this.orders.update(user.id, tenantId, orderId, parsed.data);
+  }
+
+  /** Elimina un pedido de la hoja. */
+  @Delete('orders/:orderId')
+  async remove(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+    @Param('orderId') orderId: string,
+  ): Promise<{ ok: true }> {
+    return this.orders.remove(user.id, tenantId, orderId);
   }
 
   /** Cambia el estado (y mueve entre pestañas si hace falta). */

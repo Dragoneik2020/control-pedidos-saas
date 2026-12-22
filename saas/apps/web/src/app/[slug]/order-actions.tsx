@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -10,26 +11,31 @@ interface OrderActionsProps {
   orderId: string;
   status: string;
   paid: boolean;
+  editHref: string;
+  canDelete: boolean;
 }
 
-export default function OrderActions({ tenantId, orderId, status, paid }: OrderActionsProps) {
+export default function OrderActions({
+  tenantId,
+  orderId,
+  status,
+  paid,
+  editHref,
+  canDelete,
+}: OrderActionsProps) {
   const router = useRouter();
   const [current, setCurrent] = useState(status);
   const [isPaid, setIsPaid] = useState(paid);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function patch(path: string, body: unknown): Promise<boolean> {
+  async function call(path: string, init: RequestInit): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       const res = await fetch(
-        `/api/v1/tenants/${tenantId}/orders/${encodeURIComponent(orderId)}/${path}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        },
+        `/api/v1/tenants/${tenantId}/orders/${encodeURIComponent(orderId)}${path}`,
+        init,
       );
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { message?: string };
@@ -46,6 +52,20 @@ export default function OrderActions({ tenantId, orderId, status, paid }: OrderA
     }
   }
 
+  function patch(path: string, body: unknown): Promise<boolean> {
+    return call(path, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function remove(): Promise<void> {
+    if (!window.confirm(`¿Eliminar el pedido ${orderId}? Esta acción no se puede deshacer.`)) return;
+    const ok = await call('', { method: 'DELETE' });
+    if (!ok) return;
+  }
+
   return (
     <div className="order-actions">
       <label className="order-status-select">
@@ -57,7 +77,7 @@ export default function OrderActions({ tenantId, orderId, status, paid }: OrderA
             const next = e.target.value;
             const previous = current;
             setCurrent(next);
-            void patch('status', { status: next }).then((ok) => {
+            void patch('/status', { status: next }).then((ok) => {
               if (!ok) setCurrent(previous);
             });
           }}
@@ -76,13 +96,21 @@ export default function OrderActions({ tenantId, orderId, status, paid }: OrderA
         onClick={() => {
           const next = !isPaid;
           setIsPaid(next);
-          void patch('paid', { paid: next }).then((ok) => {
+          void patch('/paid', { paid: next }).then((ok) => {
             if (!ok) setIsPaid(!next);
           });
         }}
       >
         {isPaid ? 'Marcar no pagado' : 'Marcar pagado'}
       </button>
+      <Link className="button button-ghost" href={editHref}>
+        Editar
+      </Link>
+      {canDelete ? (
+        <button className="button button-ghost" type="button" disabled={busy} onClick={() => void remove()}>
+          Eliminar
+        </button>
+      ) : null}
       {error ? (
         <span className="form-error" role="alert">
           {error}
