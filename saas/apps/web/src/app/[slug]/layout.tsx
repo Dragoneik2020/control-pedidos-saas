@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { apiGet } from '../../lib/api';
+import { apiGet, PUBLIC_API } from '../../lib/api';
 import type { TenantPanelData } from '../../lib/panel-types';
 import PanelNav from './panel-nav';
 
@@ -28,10 +28,17 @@ export default async function TenantLayout({
           </span>
           Control de Pedidos
         </Link>
-        <span className="pill">
-          <span className="pill-dot" aria-hidden="true" />
-          {tenant.name}
-        </span>
+        <div className="topbar-actions">
+          <span className="pill">
+            <span className="pill-dot" aria-hidden="true" />
+            {tenant.name}
+          </span>
+          <form action={`${PUBLIC_API}/api/v1/auth/logout`} method="post">
+            <button className="button button-ghost" type="submit">
+              Cerrar sesión
+            </button>
+          </form>
+        </div>
       </header>
       <main className="wrap panel-main">{children}</main>
       <PanelNav slug={slug} />

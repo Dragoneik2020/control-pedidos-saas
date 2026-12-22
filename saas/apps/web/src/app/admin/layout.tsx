@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { apiGet } from '../../lib/api';
+import { apiGet, PUBLIC_API } from '../../lib/api';
 
 export const metadata: Metadata = { title: 'Administración' };
 
@@ -30,9 +30,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </span>
           Control de Pedidos
         </Link>
-        <span className="pill">
-          Panel SaaS{allowed ? ` · ${platformRole === 'admin' ? 'Admin' : 'Soporte'}` : ''}
-        </span>
+        <div className="topbar-actions">
+          <span className="pill">
+            Panel SaaS{allowed ? ` · ${platformRole === 'admin' ? 'Admin' : 'Soporte'}` : ''}
+          </span>
+          {allowed ? (
+            <form action={`${PUBLIC_API}/api/v1/auth/logout`} method="post">
+              <button className="button button-ghost" type="submit">
+                Cerrar sesión
+              </button>
+            </form>
+          ) : null}
+        </div>
       </header>
 
       {allowed ? (
