@@ -11,11 +11,12 @@ interface WhatsappStatus {
 
 const STATUS_LABEL: Record<string, string> = {
   sin_sesion: 'Sin conectar',
-  created: 'Sesión creada',
-  initializing: 'Iniciando…',
-  qr_ready: 'Esperando escaneo del QR',
-  ready: 'Conectado',
+  creating: 'Iniciando…',
+  awaiting_qr: 'Esperando escaneo del QR',
+  connected: 'Conectado',
   disconnected: 'Desconectado',
+  error: 'Error de conexión',
+  suspended: 'Suspendido',
 };
 
 export default function WhatsappCard({ tenantId }: { tenantId: string }) {
@@ -64,12 +65,12 @@ export default function WhatsappCard({ tenantId }: { tenantId: string }) {
       }
       setStatus({
         connected: Boolean(data.connected),
-        status: data.status ?? 'qr_ready',
+        status: data.status ?? 'awaiting_qr',
         phone: data.phone ?? null,
         qrCode: null,
       });
       setQr(data.qrCode ?? null);
-      if (!data.qrCode && data.status !== 'ready') {
+      if (!data.qrCode && data.status !== 'connected') {
         setError('OpenWA no devolvió un QR. Intenta de nuevo en unos segundos.');
       }
     } catch {

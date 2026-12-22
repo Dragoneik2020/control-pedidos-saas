@@ -39,7 +39,7 @@ export class WhatsappService {
     await this.syncLocal(wa.id, remote);
     return {
       connected: remote.status === 'ready',
-      status: remote.status,
+      status: mapStatus(remote.status),
       phone: remote.phone,
       qrCode: null,
     };
@@ -89,7 +89,7 @@ export class WhatsappService {
     await this.syncLocal(wa.id, remote);
     return {
       connected: remote.status === 'ready',
-      status: remote.status,
+      status: mapStatus(remote.status),
       phone: remote.phone,
       qrCode,
     };
@@ -151,7 +151,7 @@ export class WhatsappService {
     await this.prisma.waSession.update({
       where: { id: waId },
       data: {
-        status: remote.status,
+        status: mapStatus(remote.status),
         phoneE164: remote.phone,
         lastError: remote.lastError,
         lastSeenAt: new Date(),
@@ -174,4 +174,23 @@ export class WhatsappService {
 
 function sessionName(tenant: Tenant): string {
   return `tenant-${tenant.slug}`;
+}
+
+/** Traduce los estados de OpenWA a los permitidos por la tabla wa_sessions. */
+function mapStatus(status: string): string {
+  switch (status) {
+    case 'ready':
+      return 'connected';
+    case 'qr_ready':
+      return 'awaiting_qr';
+    case 'created':
+    case 'initializing':
+      return 'creating';
+    case 'stopped':
+    case 'disconnected':
+    case 'logged_out':
+      return 'disconnected';
+    default:
+      return 'error';
+  }
 }
