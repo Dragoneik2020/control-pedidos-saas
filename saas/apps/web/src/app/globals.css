@@ -183,6 +183,15 @@ h1 {
   transform: translateY(-1px);
 }
 
+button.button {
+  cursor: pointer;
+  font: inherit;
+}
+
+button.button-ghost {
+  background: transparent;
+}
+
 .button-primary {
   background: var(--accent);
   color: var(--accent-ink);
