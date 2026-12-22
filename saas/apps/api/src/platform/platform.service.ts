@@ -315,34 +315,36 @@ export class PlatformService {
       return this.tenantView(tenant);
     }
 
-    const updated = await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data,
-      include: {
-        plan: true,
-        _count: { select: { memberships: true } },
-        googleConnection: true,
-        waSessions: { orderBy: { createdAt: 'desc' }, take: 1 },
-      },
-    });
-
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        actorType: 'platform',
-        actorUserId,
-        action: 'tenant.updated',
-        entityType: 'tenant',
-        entityId: tenantId,
-        metadata: {
-          changes: {
-            name: data.name ? { from: tenant.name, to: data.name } : undefined,
-            slug: data.slug ? { from: tenant.slug, to: data.slug } : undefined,
-            plan: nextPlanName ? { from: tenant.plan.name, to: nextPlanName } : undefined,
-          },
-          actorRole,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.tenant.update({
+        where: { id: tenantId },
+        data,
+        include: {
+          plan: true,
+          _count: { select: { memberships: true } },
+          googleConnection: true,
+          waSessions: { orderBy: { createdAt: 'desc' }, take: 1 },
         },
-      },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'tenant.updated',
+          entityType: 'tenant',
+          entityId: tenantId,
+          metadata: {
+            changes: {
+              name: data.name ? { from: tenant.name, to: data.name } : undefined,
+              slug: data.slug ? { from: tenant.slug, to: data.slug } : undefined,
+              plan: nextPlanName ? { from: tenant.plan.name, to: nextPlanName } : undefined,
+            },
+            actorRole,
+          },
+        },
+      });
+      return row;
     });
 
     return this.tenantView(updated);
@@ -397,11 +399,6 @@ export class PlatformService {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
 
-    const updated = await this.prisma.tenant.update({
-      where: { id: tenantId },
-      data: { status },
-    });
-
     // Al suspender/cancelar se cierra la sesión de WhatsApp para que deje de enviar avisos.
     let whatsappClosed = false;
     if (WRITE_BLOCKED_STATUSES.includes(status) && tenant.status !== status) {
@@ -417,16 +414,23 @@ export class PlatformService {
       }
     }
 
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        actorType: 'platform',
-        actorUserId,
-        action: 'tenant.status_changed',
-        entityType: 'tenant',
-        entityId: tenantId,
-        metadata: { from: tenant.status, to: status, actorRole, whatsappClosed },
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.tenant.update({
+        where: { id: tenantId },
+        data: { status },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'tenant.status_changed',
+          entityType: 'tenant',
+          entityId: tenantId,
+          metadata: { from: tenant.status, to: status, actorRole, whatsappClosed },
+        },
+      });
+      return row;
     });
     return { id: updated.id, status: updated.status, whatsappClosed };
   }
