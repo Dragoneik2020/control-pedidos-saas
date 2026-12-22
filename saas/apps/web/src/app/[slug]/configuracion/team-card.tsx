@@ -145,7 +145,7 @@ export default function TeamCard({
           {invitations.map((invitation) => (
             <li key={invitation.id}>
               <div className="team-member">
-                <strong>{invitation.email}</strong>
+                <strong className="team-invite-email">{invitation.email}</strong>
                 <span className="team-email">
                   Invitación pendiente · {ROLE_LABEL[invitation.role] ?? invitation.role}
                 </span>

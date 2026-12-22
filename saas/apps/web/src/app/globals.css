@@ -1055,6 +1055,12 @@ button.button-ghost {
   opacity: 0.9;
 }
 
+.team-invite-email {
+  font-size: 0.92rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 620px) {
   .calendar-cell {
     min-height: 3rem;
