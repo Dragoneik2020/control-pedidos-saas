@@ -30,7 +30,7 @@ export default async function HistorialPage({ params }: { params: Promise<{ slug
       ) : (
         <div className="order-list">
           {items.map((order) => (
-            <OrderCard key={order.id} order={order} />
+            <OrderCard key={order.id} order={order} tenantId={tenant.id} />
           ))}
         </div>
       )}

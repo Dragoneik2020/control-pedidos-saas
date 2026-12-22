@@ -1,5 +1,6 @@
 import { formatClp, formatDay } from '../../lib/api';
 import type { OrderItem } from '../../lib/panel-types';
+import OrderActions from './order-actions';
 
 const PRIORITY_CLASS: Record<string, string> = {
   Alta: 'pill pill-alta',
@@ -7,7 +8,7 @@ const PRIORITY_CLASS: Record<string, string> = {
   Baja: 'pill',
 };
 
-export default function OrderCard({ order }: { order: OrderItem }) {
+export default function OrderCard({ order, tenantId }: { order: OrderItem; tenantId: string }) {
   return (
     <article className="order-card">
       <header className="order-head">
@@ -26,6 +27,7 @@ export default function OrderCard({ order }: { order: OrderItem }) {
         <span className="order-status">{order.status}</span>
         <strong>{formatClp(order.amount * order.quantity)}</strong>
       </footer>
+      <OrderActions tenantId={tenantId} orderId={order.id} status={order.status} paid={order.paid} />
     </article>
   );
 }

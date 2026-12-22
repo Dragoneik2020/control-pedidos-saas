@@ -34,6 +34,12 @@ export default async function ActivosPage({ params }: { params: Promise<{ slug: 
       <p className="eyebrow">Pedidos activos</p>
       <h1 className="panel-title">Tu día, en orden.</h1>
 
+      <div className="actions panel-actions">
+        <Link className="button button-primary" href={`/${slug}/nuevo`}>
+          + Nuevo pedido
+        </Link>
+      </div>
+
       <div className="kpi-grid">
         <div className="kpi">
           <span className="kpi-value">{items.length}</span>
@@ -66,7 +72,7 @@ export default async function ActivosPage({ params }: { params: Promise<{ slug: 
           {[...items]
             .sort((a, b) => (a.deliveryDate ?? '9999').localeCompare(b.deliveryDate ?? '9999'))
             .map((order) => (
-              <OrderCard key={order.id} order={order} />
+              <OrderCard key={order.id} order={order} tenantId={tenant.id} />
             ))}
         </div>
       )}

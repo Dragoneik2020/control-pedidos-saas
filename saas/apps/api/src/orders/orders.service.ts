@@ -1,9 +1,23 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { OrderRecord } from '@pedidos/google-drive';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  isHistoryStatus,
+  nextSheetRow,
+  type OrderRecord,
+} from '@pedidos/google-drive';
+import {
+  changeStatusSchema,
+  createOrderSchema,
+  formatOrderId,
+  markPaidSchema,
+} from '@pedidos/shared';
+import type { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { GoogleService } from '../google/google.service';
 
 export type OrderScope = 'active' | 'history' | 'all';
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;
+export type MarkPaidInput = z.infer<typeof markPaidSchema>;
 
 export interface OrdersListResult {
   items: OrderRecord[];
@@ -15,6 +29,13 @@ export interface AgendaDay {
   date: string;
   orders: OrderRecord[];
 }
+
+interface LocatedOrder {
+  order: OrderRecord;
+  location: OrderRecord['location'];
+}
+
+const WRITE_ROLES = ['owner', 'admin', 'operator'];
 
 @Injectable()
 export class OrdersService {
@@ -55,10 +76,100 @@ export class OrdersService {
       .map(([date, orders]) => ({ date, orders }));
   }
 
-  private async requireAccess(userId: string, tenantId: string): Promise<void> {
+  /** Crea un pedido en la hoja y avanza el contador de IDs. */
+  async create(userId: string, tenantId: string, input: CreateOrderInput): Promise<OrderRecord> {
+    await this.requireAccess(userId, tenantId, WRITE_ROLES);
+    const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    if (state.issues.some((i) => i.code === 'TENANT_MISMATCH')) {
+      throw new BadRequestException('La hoja vinculada pertenece a otro negocio.');
+    }
+    const seq = state.nextOrderSeq;
+    const row = nextSheetRow(state.orders, 'pedidos');
+    const order: Omit<OrderRecord, 'location' | 'sheetRow'> = {
+      id: formatOrderId(seq),
+      client: input.client,
+      phone: input.phone ?? null,
+      product: input.product,
+      quantity: input.quantity,
+      amount: input.amount,
+      orderDate: input.orderDate ?? new Date().toISOString().slice(0, 10),
+      deliveryDate: input.deliveryDate,
+      status: input.status,
+      priority: input.priority,
+      notes: input.notes ?? null,
+      paid: input.paid,
+    };
+    await client.appendOrder({ spreadsheetId, row, order, nextOrderSeq: seq + 1 });
+    return { ...order, location: 'pedidos', sheetRow: row };
+  }
+
+  /** Cambia el estado y mueve el pedido entre Pedidos e Historial si corresponde. */
+  async changeStatus(
+    userId: string,
+    tenantId: string,
+    orderId: string,
+    input: ChangeStatusInput,
+  ): Promise<OrderRecord> {
+    await this.requireAccess(userId, tenantId, WRITE_ROLES);
+    const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    const found = findOrder(state.orders, state.history, orderId);
+    if (!found) throw new NotFoundException('Pedido no encontrado.');
+
+    const { location, sheetRow, ...base } = found.order;
+    const updated = { ...base, status: input.status };
+    const target = isHistoryStatus(input.status) ? 'historial' : 'pedidos';
+    let finalRow = sheetRow;
+    if (target === location) {
+      await client.updateOrderRow({ spreadsheetId, location, row: sheetRow, order: updated });
+    } else {
+      const targetRows = target === 'historial' ? state.history : state.orders;
+      const toRow = nextSheetRow(targetRows, target);
+      await client.moveOrderRow({
+        spreadsheetId,
+        from: location,
+        fromRow: sheetRow,
+        to: target,
+        toRow,
+        order: updated,
+      });
+      finalRow = toRow;
+    }
+    return { ...updated, location: target, sheetRow: finalRow };
+  }
+
+  /** Marca o desmarca el pago de un pedido. */
+  async setPaid(userId: string, tenantId: string, orderId: string, input: MarkPaidInput): Promise<OrderRecord> {
+    await this.requireAccess(userId, tenantId, WRITE_ROLES);
+    const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    const found = findOrder(state.orders, state.history, orderId);
+    if (!found) throw new NotFoundException('Pedido no encontrado.');
+    await client.setPaid({
+      spreadsheetId,
+      location: found.location,
+      row: found.order.sheetRow,
+      paid: input.paid,
+    });
+    return { ...found.order, paid: input.paid };
+  }
+
+  private async requireAccess(userId: string, tenantId: string, roles?: string[]): Promise<void> {
     const membership = await this.prisma.membership.findFirst({
       where: { userId, tenantId, status: 'active' },
     });
     if (!membership) throw new NotFoundException('Negocio no encontrado.');
+    if (roles && !roles.includes(membership.role)) {
+      throw new ForbiddenException('Tu rol no permite esta acción.');
+    }
   }
+}
+
+function findOrder(orders: OrderRecord[], history: OrderRecord[], orderId: string): LocatedOrder | null {
+  const inOrders = orders.find((o) => o.id === orderId);
+  if (inOrders) return { order: inOrders, location: 'pedidos' };
+  const inHistory = history.find((o) => o.id === orderId);
+  if (inHistory) return { order: inHistory, location: 'historial' };
+  return null;
 }
