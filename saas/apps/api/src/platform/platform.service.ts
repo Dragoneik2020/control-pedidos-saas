@@ -1,6 +1,8 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Plan } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { WhatsappService } from '../whatsapp/whatsapp.service';
+import { WRITE_BLOCKED_STATUSES } from '../tenants/tenant-status';
 
 export interface PlatformMetrics {
   tenants: { total: number; byStatus: Record<string, number> };
@@ -94,7 +96,12 @@ const VALID_STATUSES = ['trial', 'active', 'past_due', 'suspended', 'canceled'];
 
 @Injectable()
 export class PlatformService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(PlatformService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly whatsapp: WhatsappService,
+  ) {}
 
   /** Métricas reales de la plataforma. */
   async metrics(): Promise<PlatformMetrics> {
@@ -377,9 +384,10 @@ export class PlatformService {
   /** Suspende o reactiva un negocio (solo admin de plataforma). */
   async setTenantStatus(
     actorRole: string,
+    actorUserId: string,
     tenantId: string,
     status: string,
-  ): Promise<{ id: string; status: string }> {
+  ): Promise<{ id: string; status: string; whatsappClosed: boolean }> {
     if (actorRole !== 'admin') {
       throw new ForbiddenException('Solo un administrador de plataforma puede cambiar el estado.');
     }
@@ -388,20 +396,38 @@ export class PlatformService {
     }
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
       data: { status },
     });
+
+    // Al suspender/cancelar se cierra la sesión de WhatsApp para que deje de enviar avisos.
+    let whatsappClosed = false;
+    if (WRITE_BLOCKED_STATUSES.includes(status) && tenant.status !== status) {
+      try {
+        await this.whatsapp.stopForTenant(tenantId);
+        whatsappClosed = true;
+      } catch (err) {
+        this.logger.warn(
+          `No se pudo cerrar la sesión de WhatsApp del negocio ${tenant.slug}: ${
+            err instanceof Error ? err.message : 'error'
+          }`,
+        );
+      }
+    }
+
     await this.prisma.auditLog.create({
       data: {
         tenantId,
         actorType: 'platform',
+        actorUserId,
         action: 'tenant.status_changed',
         entityType: 'tenant',
         entityId: tenantId,
-        metadata: { from: tenant.status, to: status, actorRole },
+        metadata: { from: tenant.status, to: status, actorRole, whatsappClosed },
       },
     });
-    return { id: updated.id, status: updated.status };
+    return { id: updated.id, status: updated.status, whatsappClosed };
   }
 }

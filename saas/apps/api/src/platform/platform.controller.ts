@@ -54,8 +54,8 @@ export class PlatformController {
     @Req() req: PlatformRequest,
     @Param('tenantId') tenantId: string,
     @Body() body: { status?: unknown },
-  ): Promise<{ id: string; status: string }> {
+  ): Promise<{ id: string; status: string; whatsappClosed: boolean }> {
     const status = typeof body.status === 'string' ? body.status : '';
-    return this.platform.setTenantStatus(req.platformRole, tenantId, status);
+    return this.platform.setTenantStatus(req.platformRole, req.user.id, tenantId, status);
   }
 }

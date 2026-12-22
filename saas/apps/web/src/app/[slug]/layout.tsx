@@ -54,6 +54,14 @@ export default async function TenantLayout({
           </form>
         </div>
       </header>
+      {tenant.status === 'suspended' || tenant.status === 'canceled' ? (
+        <div className="wrap">
+          <p className="notice notice-error" role="status">
+            Este negocio está {tenant.status === 'suspended' ? 'suspendido' : 'cancelado'}. Puedes revisar tus
+            pedidos, pero no crear ni modificar datos. Contacta al soporte para reactivarlo.
+          </p>
+        </div>
+      ) : null}
       <main className="wrap panel-main">{children}</main>
       <PanelNav slug={slug} />
       <footer className="wrap footer">

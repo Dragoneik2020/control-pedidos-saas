@@ -9,6 +9,7 @@ import type { Tenant } from '@prisma/client';
 import { DEFAULT_WA_TEMPLATES, WA_EVENTS, whatsappTemplateSchema, type WaEvent } from '@pedidos/shared';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertTenantWritable } from '../tenants/tenant-status';
 
 interface OpenwaSession {
   id: string;
@@ -56,7 +57,7 @@ export class WhatsappService {
 
   /** Crea/reutiliza la sesión del negocio y devuelve el QR para vincular el teléfono. */
   async connect(userId: string, tenantId: string): Promise<WhatsappStatus> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
 
@@ -107,16 +108,23 @@ export class WhatsappService {
   /** Detiene la sesión del negocio (mantiene la vinculación del teléfono). */
   async close(userId: string, tenantId: string): Promise<{ ok: true }> {
     await this.requireMembership(userId, tenantId, ['owner']);
+    await this.stopForTenant(tenantId);
+    return { ok: true };
+  }
+
+  /** Detiene la sesión en OpenWA y la marca desconectada (sin exigir usuario; uso interno/plataforma). */
+  async stopForTenant(tenantId: string): Promise<void> {
     const wa = await this.prisma.waSession.findFirst({ where: { tenantId } });
-    if (wa) {
+    if (!wa) return;
+    try {
       const remote = await this.findRemote(wa.providerSessionName);
       if (remote) {
         const stop = await this.openwa(`/api/sessions/${remote.id}/stop`, { method: 'POST' });
         if (!stop.ok) await this.openwa(`/api/sessions/${remote.id}/logout`, { method: 'POST' });
       }
+    } finally {
       await this.prisma.waSession.update({ where: { id: wa.id }, data: { status: 'disconnected' } });
     }
-    return { ok: true };
   }
 
   /** Plantillas de mensajes del negocio (personalizadas o por defecto). */
@@ -139,7 +147,7 @@ export class WhatsappService {
     event: string,
     input: unknown,
   ): Promise<TemplateView> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const parsedEvent = WA_EVENTS.find((e) => e === event);
     if (!parsedEvent) throw new BadRequestException('Evento inválido.');
     const parsed = whatsappTemplateSchema.safeParse(input);
@@ -156,7 +164,7 @@ export class WhatsappService {
 
   /** Restaura la plantilla por defecto de un evento. */
   async resetTemplate(userId: string, tenantId: string, event: string): Promise<TemplateView> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const parsedEvent = WA_EVENTS.find((e) => e === event);
     if (!parsedEvent) throw new BadRequestException('Evento inválido.');
     await this.prisma.whatsappTemplate.deleteMany({ where: { tenantId, event: parsedEvent } });
@@ -213,7 +221,7 @@ export class WhatsappService {
     });
   }
 
-  private async requireMembership(userId: string, tenantId: string, roles?: string[]) {
+  private async requireMembership(userId: string, tenantId: string, roles?: string[], write = false) {
     const membership = await this.prisma.membership.findFirst({
       where: { userId, tenantId, status: 'active' },
     });
@@ -221,6 +229,7 @@ export class WhatsappService {
     if (roles && !roles.includes(membership.role)) {
       throw new ForbiddenException('Tu rol no permite esta acción.');
     }
+    if (write) await assertTenantWritable(this.prisma, tenantId);
     return membership;
   }
 }

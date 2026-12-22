@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { getConfig } from '../config';
 import { hashToken } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertTenantWritable } from '../tenants/tenant-status';
 
 export interface MemberView {
   userId: string;
@@ -71,7 +72,7 @@ export class MembersService {
    * se genera un enlace de invitación para aceptar tras el primer login.
    */
   async invite(actorId: string, tenantId: string, email: string, role: string): Promise<InviteResult> {
-    await this.requireMembership(actorId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(actorId, tenantId, ['owner', 'admin'], true);
     if (!ASSIGNABLE_ROLES.includes(role)) {
       throw new BadRequestException(`Rol inválido. Usa: ${ASSIGNABLE_ROLES.join(' o ')}.`);
     }
@@ -167,6 +168,7 @@ export class MembersService {
     if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
       throw new ForbiddenException(`Esta invitación es para ${invitation.email}.`);
     }
+    await assertTenantWritable(this.prisma, invitation.tenantId);
 
     const existing = await this.prisma.membership.findUnique({
       where: { tenantId_userId: { tenantId: invitation.tenantId, userId: user.id } },
@@ -213,14 +215,14 @@ export class MembersService {
 
   /** Revoca una invitación pendiente. */
   async revokeInvitation(userId: string, tenantId: string, invitationId: string): Promise<{ ok: true }> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     await this.prisma.invitation.deleteMany({ where: { id: invitationId, tenantId } });
     return { ok: true };
   }
 
   /** Cambia el rol de un miembro (solo dueño). */
   async updateRole(actorId: string, tenantId: string, memberId: string, role: string): Promise<MemberView> {
-    await this.requireMembership(actorId, tenantId, ['owner']);
+    await this.requireMembership(actorId, tenantId, ['owner'], true);
     if (!['owner', 'admin', 'operator'].includes(role)) {
       throw new BadRequestException('Rol inválido.');
     }
@@ -249,7 +251,7 @@ export class MembersService {
 
   /** Quita a un miembro (dueño/administrador; nunca al último dueño). */
   async remove(actorId: string, tenantId: string, memberId: string): Promise<{ ok: true }> {
-    const actor = await this.requireMembership(actorId, tenantId, ['owner', 'admin']);
+    const actor = await this.requireMembership(actorId, tenantId, ['owner', 'admin'], true);
     if (actorId === memberId) {
       throw new BadRequestException('No puedes quitarte a ti mismo del equipo.');
     }
@@ -274,7 +276,7 @@ export class MembersService {
     }
   }
 
-  private async requireMembership(userId: string, tenantId: string, roles?: string[]) {
+  private async requireMembership(userId: string, tenantId: string, roles?: string[], write = false) {
     const membership = await this.prisma.membership.findFirst({
       where: { userId, tenantId, status: 'active' },
     });
@@ -282,6 +284,7 @@ export class MembersService {
     if (roles && !roles.includes(membership.role)) {
       throw new ForbiddenException('Tu rol no permite esta acción.');
     }
+    if (write) await assertTenantWritable(this.prisma, tenantId);
     return membership;
   }
 }

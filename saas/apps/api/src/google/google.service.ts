@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { assertTenantWritable } from '../tenants/tenant-status';
 
 /** Scopes mínimos: crear/leer la hoja propia del negocio. */
 const DRIVE_SCOPES = [
@@ -46,7 +47,7 @@ export class GoogleService {
 
   /** URL de consentimiento de Google para conectar Drive (offline, con state en Redis). */
   async buildConnectUrl(userId: string, tenantId: string): Promise<string> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const state = randomBytes(32).toString('hex');
     await this.redis.client.set(
       `oauth:drive:${state}`,
@@ -71,7 +72,7 @@ export class GoogleService {
     await this.redis.client.del(key);
     if (!raw) throw new BadRequestException('La solicitud expiró. Inténtalo de nuevo desde el panel.');
     const { tenantId, userId } = JSON.parse(raw) as { tenantId: string; userId: string };
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
 
     const client = this.oauthClient();
     const { tokens } = await client.getToken(code);
@@ -137,7 +138,7 @@ export class GoogleService {
     userId: string,
     tenantId: string,
   ): Promise<{ spreadsheetId: string; spreadsheetUrl: string | null; title: string }> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
     const connection = await this.prisma.googleConnection.findUnique({ where: { tenantId } });
@@ -177,7 +178,7 @@ export class GoogleService {
     userId: string,
     tenantId: string,
   ): Promise<{ ok: boolean; issues: Array<{ code: string; message: string }>; title: string }> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const { client, spreadsheetId } = await this.getSheetClient(tenantId);
     const state = await client.readState(spreadsheetId, { tenantId });
     await this.saveSheetState(tenantId, spreadsheetId, state.issues);
@@ -189,7 +190,7 @@ export class GoogleService {
     userId: string,
     tenantId: string,
   ): Promise<{ ok: boolean; issues: Array<{ code: string; message: string }> }> {
-    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
     const { client, spreadsheetId } = await this.getSheetClient(tenantId);
     await client.repairSchema(spreadsheetId, tenantId);
     const state = await client.readState(spreadsheetId, { tenantId });
@@ -276,7 +277,7 @@ export class GoogleService {
   }
 
   /** Verifica que el usuario sea miembro activo (y opcionalmente de ciertos roles). */
-  async requireMembership(userId: string, tenantId: string, roles?: string[]): Promise<Membership> {
+  async requireMembership(userId: string, tenantId: string, roles?: string[], write = false): Promise<Membership> {
     const membership = await this.prisma.membership.findFirst({
       where: { userId, tenantId, status: 'active' },
     });
@@ -284,6 +285,7 @@ export class GoogleService {
     if (roles && !roles.includes(membership.role)) {
       throw new ForbiddenException('Tu rol no permite esta acción.');
     }
+    if (write) await assertTenantWritable(this.prisma, tenantId);
     return membership;
   }
 }
