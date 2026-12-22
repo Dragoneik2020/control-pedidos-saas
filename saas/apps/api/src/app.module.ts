@@ -11,6 +11,7 @@ import { PlatformModule } from './platform/platform.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { TenantsModule } from './tenants/tenants.module';
+import { TrialsModule } from './trials/trials.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
@@ -28,6 +29,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     NotificationsModule,
     PlatformModule,
     BillingModule,
+    TrialsModule,
   ],
 })
 export class AppModule {}

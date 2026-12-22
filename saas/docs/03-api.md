@@ -205,6 +205,7 @@ Key de OpenWA; el backend traduce `:sid` (UUID) a la sesión real.
 | `GET/POST/PATCH` | `/admin/plans`, `/admin/plans/:id` | `platform_admin` | CRUD de planes. |
 | `GET` | `/admin/audit?tenantId=&action=&from=&to=` | plataforma | Log de auditoría. |
 | `POST` | `/admin/tenants/:tenantId/outbox/retry` | plataforma | Reintento manual de mensajes. |
+| `POST` | `/platform/trials/run` | `platform_admin` | Revisión manual de trials: envía recordatorios pendientes y pasa a `past_due` los vencidos (también corre sola cada `TRIALS_INTERVAL_HOURS`). |
 
 ## 9. Facturación
 
@@ -214,6 +215,15 @@ Key de OpenWA; el backend traduce `:sid` (UUID) a la sesión real.
 | `POST` | `/tenants/:tenantId/billing/checkout` | `owner` | Crea sesión de pago del proveedor (Stripe/Mercado Pago). |
 | `POST` | `/tenants/:tenantId/billing/portal` | `owner` | Enlace al portal de cliente del proveedor. |
 | `POST` | `/internal/webhooks/billing` | interno | Webhook firmado del proveedor de pagos. |
+
+Prueba gratuita (T-306): al crear un negocio se fija `trial_ends_at` a
+`TRIAL_DAYS` (14 por defecto). La API revisa los trials al arrancar y cada
+`TRIALS_INTERVAL_HOURS`: envía un recordatorio por correo
+`TRIAL_REMINDER_DAYS` antes del vencimiento y pasa el negocio a `past_due`
+al vencer (no bloquea escrituras; `suspended`/`canceled` sí). Sin proveedor
+de correo configurado (`RESEND_API_KEY` + `MAIL_FROM`, ADR-014 abierto) los
+correos se registran en el log en modo simulado. Todo queda en `audit_log`
+(`trial.reminder_sent`, `tenant.trial_expired`, `trial.run`).
 
 ## 10. Salud y operación
 

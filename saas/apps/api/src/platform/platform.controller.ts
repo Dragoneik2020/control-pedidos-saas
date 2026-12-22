@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Plan } from '@prisma/client';
 import type { Request } from 'express';
 import { PlatformGuard, type PlatformRequest } from './platform.guard';
+import { TrialService, type TrialRunResult } from '../trials/trial.service';
 import {
   PlatformService,
   type AuditQuery,
@@ -15,7 +16,10 @@ import {
 @Controller('platform')
 @UseGuards(PlatformGuard)
 export class PlatformController {
-  constructor(private readonly platform: PlatformService) {}
+  constructor(
+    private readonly platform: PlatformService,
+    private readonly trials: TrialService,
+  ) {}
 
   /** Métricas de la plataforma. */
   @Get('metrics')
@@ -88,6 +92,15 @@ export class PlatformController {
   @Delete('impersonation')
   async endImpersonation(@Req() req: PlatformRequest): Promise<{ ok: true; ended: boolean }> {
     return this.platform.endImpersonation(req.user.id, readSessionToken(req));
+  }
+
+  /** Ejecuta ahora la revisión de trials: avisos por correo y vencimientos. */
+  @Post('trials/run')
+  async runTrials(@Req() req: PlatformRequest): Promise<TrialRunResult> {
+    if (req.platformRole !== 'admin') {
+      throw new ForbiddenException('Solo un administrador de plataforma puede ejecutar la revisión de trials.');
+    }
+    return this.trials.run(req.user.id);
   }
 }
 

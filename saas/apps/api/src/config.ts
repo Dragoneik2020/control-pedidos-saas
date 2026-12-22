@@ -26,6 +26,15 @@ export const envSchema = z.object({
   OPENWA_CHAT_ID_FORMAT: z.string().default('{phone}@c.us'),
   API_INTERNAL_URL: z.string().default('http://localhost:3001'),
   SENTRY_DSN: z.string().default(''),
+  /** Días de prueba gratuita al crear un negocio. */
+  TRIAL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  /** Días antes del vencimiento en que se envía el recordatorio. */
+  TRIAL_REMINDER_DAYS: z.coerce.number().int().min(1).max(30).default(3),
+  /** Cada cuántas horas corre la revisión de trials. */
+  TRIALS_INTERVAL_HOURS: z.coerce.number().int().min(1).max(24).default(6),
+  /** Proveedor de correo transaccional (ADR-014 abierto): Resend si hay clave. */
+  RESEND_API_KEY: z.string().default(''),
+  MAIL_FROM: z.string().default(''),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & { platformAdminEmails: string[] };

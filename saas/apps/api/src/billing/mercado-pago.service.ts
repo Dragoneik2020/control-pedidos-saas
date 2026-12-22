@@ -15,8 +15,8 @@ export class MercadoPagoService {
   private readonly webhookSecret: string;
 
   constructor() {
-    this.accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN ?? '';
-    this.webhookSecret = process.env.MERCADO_PAGO_WEBHOOK_SECRET ?? '';
+    this.accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN ?? '';
+    this.webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET ?? '';
   }
 
   /** Indica si hay credenciales completas (token y secret de webhook). */

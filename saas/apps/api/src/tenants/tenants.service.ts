@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException, ServiceUnavailableExc
 import type { Plan, Tenant } from '@prisma/client';
 import type { z } from 'zod';
 import { createTenantSchema } from '@pedidos/shared';
+import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { resolveTenantAccess } from './tenant-access';
 
@@ -22,6 +23,7 @@ export class TenantsService {
     if (!plan) throw new ServiceUnavailableException('No hay plan de prueba configurado.');
     const existing = await this.prisma.tenant.findUnique({ where: { slug: input.slug } });
     if (existing) throw new ConflictException('Ese identificador de negocio ya está en uso.');
+    const trialEndsAt = new Date(Date.now() + getConfig().TRIAL_DAYS * 24 * 60 * 60 * 1000);
     return this.prisma.tenant.create({
       data: {
         name: input.name,
@@ -30,6 +32,7 @@ export class TenantsService {
         countryCode: input.countryCode,
         status: 'trial',
         planId: plan.id,
+        trialEndsAt,
         memberships: { create: { userId, role: 'owner' } },
       },
     });
