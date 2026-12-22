@@ -1109,6 +1109,88 @@ button.button-ghost {
   font-size: 0.85rem;
 }
 
+/* Panel SaaS */
+.admin-section-title {
+  margin: 2.4rem 0 1rem;
+  font-size: 1.15rem;
+}
+
+.admin-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.admin-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 0.8rem 1rem;
+  font-size: 0.88rem;
+}
+
+.admin-row-plan {
+  grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 2fr) auto;
+}
+
+.admin-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.admin-cell-main {
+  display: grid;
+}
+
+.admin-cell-main strong {
+  overflow-wrap: anywhere;
+}
+
+.admin-meta {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.admin-tenant-actions {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: end;
+}
+
+.admin-tenant-actions .button {
+  min-height: 2.2rem;
+  padding: 0.25rem 0.8rem;
+  font-size: 0.82rem;
+  margin-top: 0;
+}
+
+.admin-tenant-actions .form-error {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 860px) {
+  .admin-row,
+  .admin-row-plan {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-cell-main {
+    grid-column: 1 / -1;
+  }
+
+  .admin-tenant-actions {
+    justify-items: start;
+  }
+}
+
 @media (max-width: 860px) {
   .hero-grid {
     grid-template-columns: 1fr;

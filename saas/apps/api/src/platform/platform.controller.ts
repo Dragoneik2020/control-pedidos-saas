@@ -1,0 +1,39 @@
+import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import type { Plan } from '@prisma/client';
+import { PlatformGuard, type PlatformRequest } from './platform.guard';
+import { PlatformService, type PlatformMetrics, type PlatformTenant } from './platform.service';
+
+@Controller('platform')
+@UseGuards(PlatformGuard)
+export class PlatformController {
+  constructor(private readonly platform: PlatformService) {}
+
+  /** Métricas de la plataforma. */
+  @Get('metrics')
+  async metrics(): Promise<PlatformMetrics> {
+    return this.platform.metrics();
+  }
+
+  /** Negocios con sus conexiones. */
+  @Get('tenants')
+  async tenants(): Promise<PlatformTenant[]> {
+    return this.platform.tenants();
+  }
+
+  /** Planes disponibles. */
+  @Get('plans')
+  async plans(): Promise<Plan[]> {
+    return this.platform.plans();
+  }
+
+  /** Cambia el estado de un negocio (suspender/reactivar). */
+  @Patch('tenants/:tenantId/status')
+  async setStatus(
+    @Req() req: PlatformRequest,
+    @Param('tenantId') tenantId: string,
+    @Body() body: { status?: unknown },
+  ): Promise<{ id: string; status: string }> {
+    const status = typeof body.status === 'string' ? body.status : '';
+    return this.platform.setTenantStatus(req.platformRole, tenantId, status);
+  }
+}
