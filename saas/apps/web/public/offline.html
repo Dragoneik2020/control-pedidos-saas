@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sin conexión · Control de Pedidos</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #0d1321;
+        --accent: #d7ff5f;
+        --text: #f6f3ec;
+        --muted: #aab2c5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background:
+          radial-gradient(1100px 520px at 82% -10%, rgba(215, 255, 95, 0.16), transparent 62%),
+          radial-gradient(900px 500px at -5% 105%, rgba(120, 149, 255, 0.16), transparent 60%),
+          var(--ink);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 34rem;
+        border: 1px solid rgba(246, 243, 236, 0.16);
+        border-radius: 20px;
+        background: rgba(24, 33, 58, 0.6);
+        padding: 2rem;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        font-weight: 650;
+      }
+      .brand-mark {
+        display: inline-flex;
+        width: 2rem;
+        height: 2rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        background: var(--accent);
+        color: #14210a;
+        font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+        font-weight: 700;
+      }
+      h1 {
+        margin: 1.2rem 0 0;
+        font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+        font-weight: 500;
+        font-size: 2rem;
+        line-height: 1.1;
+      }
+      p { margin: 0.9rem 0 0; color: var(--muted); }
+      button, a.button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.9rem;
+        margin-top: 1.4rem;
+        padding: 0.65rem 1.35rem;
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #14210a;
+        font: inherit;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        Control de Pedidos
+      </span>
+      <h1>Sin conexión</h1>
+      <p>
+        No pudimos cargar esta página. Revisa tu conexión a internet e inténtalo de nuevo. Tus pedidos
+        siguen seguros en tu hoja de Google Drive.
+      </p>
+      <a class="button" href="/">Reintentar</a>
+    </main>
+  </body>
+</html>

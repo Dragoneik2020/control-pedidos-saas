@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import InstallButton from './install-button';
 
 const INTERNAL_API = (process.env.API_INTERNAL_URL ?? process.env.API_URL ?? 'http://localhost:3001').replace(
   /\/+$/,
@@ -115,6 +116,7 @@ export default async function HomePage({
           Control de Pedidos
         </span>
         <div className="topbar-actions">
+          <InstallButton />
           {isPlatformAdmin ? (
             <Link className="button button-ghost" href="/admin">
               Panel SaaS

@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from 'next';
 import Link from 'next/link';
+import InstallButton from '../install-button';
 
 export const metadata: Metadata = { title: 'Iniciar sesión' };
 
@@ -28,6 +29,7 @@ export default async function LoginPage({
           </span>
           Control de Pedidos
         </Link>
+        <InstallButton />
       </header>
       <main className="wrap simple-page">
         <section className="simple-card">

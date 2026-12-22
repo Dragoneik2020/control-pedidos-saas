@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { apiGet, PUBLIC_API } from '../../lib/api';
 import type { TenantPanelData } from '../../lib/panel-types';
 import ImpersonationBanner from '../admin/impersonation-banner';
+import InstallButton from '../install-button';
 import PanelNav from './panel-nav';
 
 export const metadata: Metadata = { title: 'Panel del negocio' };
@@ -41,6 +42,7 @@ export default async function TenantLayout({
           Control de Pedidos
         </Link>
         <div className="topbar-actions">
+          <InstallButton />
           {isPlatformAdmin ? (
             <Link className="button button-ghost" href="/admin">
               Panel SaaS

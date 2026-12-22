@@ -1634,3 +1634,24 @@ button.button-ghost {
     transition: none;
   }
 }
+
+/* Instalación del PWA */
+.install-pwa {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topbar .install-pwa .button {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.install-hint {
+  flex-basis: 100%;
+  max-width: 32ch;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
