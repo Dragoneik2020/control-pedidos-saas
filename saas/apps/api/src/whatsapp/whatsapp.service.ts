@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Tenant } from '@prisma/client';
+import { DEFAULT_WA_TEMPLATES, WA_EVENTS, whatsappTemplateSchema, type WaEvent } from '@pedidos/shared';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -23,6 +25,13 @@ export interface WhatsappStatus {
   status: string;
   phone: string | null;
   qrCode: string | null;
+}
+
+export interface TemplateView {
+  event: WaEvent;
+  body: string;
+  enabled: boolean;
+  custom: boolean;
 }
 
 @Injectable()
@@ -108,6 +117,50 @@ export class WhatsappService {
       await this.prisma.waSession.update({ where: { id: wa.id }, data: { status: 'disconnected' } });
     }
     return { ok: true };
+  }
+
+  /** Plantillas de mensajes del negocio (personalizadas o por defecto). */
+  async listTemplates(userId: string, tenantId: string): Promise<TemplateView[]> {
+    await this.requireMembership(userId, tenantId);
+    const rows = await this.prisma.whatsappTemplate.findMany({ where: { tenantId } });
+    const byEvent = new Map(rows.map((r) => [r.event, r]));
+    return WA_EVENTS.map((event) => ({
+      event,
+      body: byEvent.get(event)?.body ?? DEFAULT_WA_TEMPLATES[event],
+      enabled: byEvent.get(event)?.enabled ?? true,
+      custom: byEvent.has(event),
+    }));
+  }
+
+  /** Guarda la plantilla de un evento. */
+  async saveTemplate(
+    userId: string,
+    tenantId: string,
+    event: string,
+    input: unknown,
+  ): Promise<TemplateView> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    const parsedEvent = WA_EVENTS.find((e) => e === event);
+    if (!parsedEvent) throw new BadRequestException('Evento inválido.');
+    const parsed = whatsappTemplateSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join(' '));
+    }
+    await this.prisma.whatsappTemplate.upsert({
+      where: { tenantId_event: { tenantId, event: parsedEvent } },
+      create: { tenantId, event: parsedEvent, body: parsed.data.body, enabled: parsed.data.enabled },
+      update: { body: parsed.data.body, enabled: parsed.data.enabled },
+    });
+    return { event: parsedEvent, body: parsed.data.body, enabled: parsed.data.enabled, custom: true };
+  }
+
+  /** Restaura la plantilla por defecto de un evento. */
+  async resetTemplate(userId: string, tenantId: string, event: string): Promise<TemplateView> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    const parsedEvent = WA_EVENTS.find((e) => e === event);
+    if (!parsedEvent) throw new BadRequestException('Evento inválido.');
+    await this.prisma.whatsappTemplate.deleteMany({ where: { tenantId, event: parsedEvent } });
+    return { event: parsedEvent, body: DEFAULT_WA_TEMPLATES[parsedEvent], enabled: true, custom: false };
   }
 
   private async openwa(path: string, init?: RequestInit): Promise<Response> {

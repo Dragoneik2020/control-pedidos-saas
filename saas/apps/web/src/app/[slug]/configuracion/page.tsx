@@ -4,6 +4,7 @@ import { apiGet, INTERNAL_API, PUBLIC_API } from '../../../lib/api';
 import type { DriveStatus, TenantPanelData } from '../../../lib/panel-types';
 import TeamCard, { type MemberItem } from './team-card';
 import WhatsappCard from './whatsapp-card';
+import WhatsappTemplatesCard, { type TemplateItem } from './whatsapp-templates-card';
 
 interface MeResponse {
   user: { id: string };
@@ -44,9 +45,10 @@ export default async function ConfiguracionPage({
   const drive = statusRes.data;
   const notice = driveParam ? DRIVE_NOTICE[driveParam] : undefined;
 
-  const [meRes, membersRes] = await Promise.all([
+  const [meRes, membersRes, templatesRes] = await Promise.all([
     apiGet<MeResponse>('/api/v1/auth/me'),
     apiGet<MemberItem[]>(`/api/v1/tenants/${tenant.id}/members`),
+    apiGet<TemplateItem[]>(`/api/v1/tenants/${tenant.id}/whatsapp/templates`),
   ]);
   const members = membersRes.data ?? [];
   const canManage = role === 'owner' || role === 'admin';
@@ -200,6 +202,10 @@ export default async function ConfiguracionPage({
         )}
 
         <WhatsappCard tenantId={tenant.id} />
+
+        {templatesRes.ok ? (
+          <WhatsappTemplatesCard tenantId={tenant.id} templates={templatesRes.data ?? []} />
+        ) : null}
 
         <section className="panel-card">
           <h2>Plan y facturación</h2>
