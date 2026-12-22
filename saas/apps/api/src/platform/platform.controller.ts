@@ -6,6 +6,7 @@ import {
   type PlatformDetails,
   type PlatformMetrics,
   type PlatformTenant,
+  type UpdateTenantInput,
 } from './platform.service';
 
 @Controller('platform')
@@ -35,6 +36,16 @@ export class PlatformController {
   @Get('plans')
   async plans(): Promise<Plan[]> {
     return this.platform.plans();
+  }
+
+  /** Edita nombre, slug y plan de un negocio. */
+  @Patch('tenants/:tenantId')
+  async updateTenant(
+    @Req() req: PlatformRequest,
+    @Param('tenantId') tenantId: string,
+    @Body() body: UpdateTenantInput,
+  ): Promise<PlatformTenant> {
+    return this.platform.updateTenant(req.platformRole, req.user.id, tenantId, body ?? {});
   }
 
   /** Cambia el estado de un negocio (suspender/reactivar). */

@@ -1342,6 +1342,59 @@ button.button-ghost {
   font-size: 0.78rem;
 }
 
+/* Edición de negocio en el panel SaaS */
+.admin-tenant-actions {
+  grid-auto-flow: row;
+}
+
+.admin-edit-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: start;
+  margin-top: 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 1rem 1.1rem;
+}
+
+.admin-edit-form .field {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.admin-edit-form .form-row {
+  margin-top: 0;
+}
+
+.admin-edit-actions {
+  grid-column: 1 / -1;
+  margin-top: 0.2rem;
+}
+
+.admin-edit-actions .button {
+  margin-top: 0;
+}
+
+.admin-edit-form .form-error,
+.admin-row-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.admin-row-error {
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 860px) {
+  .admin-edit-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 860px) {
   .admin-row,
   .admin-row-plan {

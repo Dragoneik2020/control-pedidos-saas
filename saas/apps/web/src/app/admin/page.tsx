@@ -1,12 +1,13 @@
 import { apiGet, formatClp } from '../../lib/api';
 import KpiGrid, { type KpiDetails, type KpiMetrics } from './kpi-grid';
-import TenantStatusButton from './tenant-status-button';
+import TenantCard, { type PlanOption } from './tenant-card';
 
 interface PlatformTenant {
   id: string;
   slug: string;
   name: string;
   status: string;
+  planId: string;
   plan: { code: string; name: string };
   members: number;
   driveConnected: boolean;
@@ -23,14 +24,6 @@ interface PlanItem {
   maxStaff: number;
   active: boolean;
 }
-
-const STATUS_LABEL: Record<string, string> = {
-  trial: 'Prueba',
-  active: 'Activo',
-  past_due: 'Pago pendiente',
-  suspended: 'Suspendido',
-  canceled: 'Cancelado',
-};
 
 export default async function AdminPage() {
   const [metricsRes, tenantsRes, plansRes, detailsRes] = await Promise.all([
@@ -79,34 +72,19 @@ export default async function AdminPage() {
         ) : (
           <div className="admin-list">
             {tenants.map((tenant) => (
-              <article key={tenant.id} className="admin-row">
-                <div className="admin-cell admin-cell-main">
-                  <strong>{tenant.name}</strong>
-                  <span className="team-email">/{tenant.slug}</span>
-                </div>
-                <div className="admin-cell">
-                  <span className="pill">{tenant.plan.name}</span>
-                </div>
-                <div className="admin-cell">
-                  <span className={tenant.status === 'suspended' ? 'pill pill-alta' : 'pill'}>
-                    {STATUS_LABEL[tenant.status] ?? tenant.status}
-                  </span>
-                </div>
-                <div className="admin-cell">
-                  <span className="admin-meta">{tenant.members} miembro(s)</span>
-                </div>
-                <div className="admin-cell admin-cell-conn">
-                  <span className={tenant.driveConnected ? 'pill pill-ok' : 'pill pill-warn'}>
-                    Drive {tenant.driveConnected ? '✓' : '—'}
-                  </span>
-                  <span className={tenant.waStatus === 'connected' ? 'pill pill-ok' : 'pill pill-warn'}>
-                    WA {tenant.waStatus === 'connected' ? '✓' : '—'}
-                  </span>
-                </div>
-                <div className="admin-cell admin-cell-action">
-                  <TenantStatusButton tenantId={tenant.id} status={tenant.status} />
-                </div>
-              </article>
+              <TenantCard
+                key={tenant.id}
+                tenant={tenant}
+                plans={plans.map(
+                  (p): PlanOption => ({
+                    id: p.id,
+                    name: p.name,
+                    code: p.code,
+                    priceClp: p.priceClp,
+                    active: p.active,
+                  }),
+                )}
+              />
             ))}
           </div>
         )}

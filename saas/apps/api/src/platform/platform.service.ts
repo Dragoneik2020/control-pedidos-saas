@@ -18,12 +18,21 @@ export interface PlatformTenant {
   slug: string;
   name: string;
   status: string;
+  planId: string;
   plan: { code: string; name: string };
   members: number;
   driveConnected: boolean;
   waStatus: string | null;
   createdAt: Date;
 }
+
+export interface UpdateTenantInput {
+  name?: unknown;
+  slug?: unknown;
+  planId?: unknown;
+}
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export interface PlatformDetails {
   tenants: Array<{
@@ -133,6 +142,7 @@ export class PlatformService {
       slug: t.slug,
       name: t.name,
       status: t.status,
+      planId: t.planId,
       plan: { code: t.plan.code, name: t.plan.name },
       members: t._count.memberships,
       driveConnected: Boolean(
@@ -233,6 +243,129 @@ export class PlatformService {
         status: s.status,
         installedAt: s.installedAt,
       })),
+    };
+  }
+
+  /** Edita los datos básicos y el plan de un negocio (solo admin de plataforma). */
+  async updateTenant(
+    actorRole: string,
+    actorUserId: string,
+    tenantId: string,
+    input: UpdateTenantInput,
+  ): Promise<PlatformTenant> {
+    if (actorRole !== 'admin') {
+      throw new ForbiddenException('Solo un administrador de plataforma puede editar negocios.');
+    }
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: {
+        plan: true,
+        _count: { select: { memberships: true } },
+        googleConnection: true,
+        waSessions: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+
+    const data: { name?: string; slug?: string; planId?: string } = {};
+
+    if (input.name !== undefined) {
+      if (typeof input.name !== 'string') throw new BadRequestException('Nombre inválido.');
+      const name = input.name.trim();
+      if (name.length < 2 || name.length > 80) {
+        throw new BadRequestException('El nombre debe tener entre 2 y 80 caracteres.');
+      }
+      if (name !== tenant.name) data.name = name;
+    }
+
+    if (input.slug !== undefined) {
+      if (typeof input.slug !== 'string') throw new BadRequestException('Slug inválido.');
+      const slug = input.slug.trim().toLowerCase();
+      if (slug.length < 2 || slug.length > 50 || !SLUG_RE.test(slug)) {
+        throw new BadRequestException('El slug solo admite minúsculas, números y guiones (2 a 50 caracteres).');
+      }
+      if (slug !== tenant.slug) {
+        const taken = await this.prisma.tenant.findUnique({ where: { slug } });
+        if (taken && taken.id !== tenant.id) {
+          throw new BadRequestException('Ese slug ya está en uso por otro negocio.');
+        }
+        data.slug = slug;
+      }
+    }
+
+    let nextPlanName: string | null = null;
+    if (input.planId !== undefined) {
+      if (typeof input.planId !== 'string' || !input.planId) throw new BadRequestException('Plan inválido.');
+      if (input.planId !== tenant.planId) {
+        const plan = await this.prisma.plan.findUnique({ where: { id: input.planId } });
+        if (!plan) throw new BadRequestException('El plan seleccionado no existe.');
+        data.planId = plan.id;
+        nextPlanName = plan.name;
+      }
+    }
+
+    if (Object.keys(data).length === 0) {
+      return this.tenantView(tenant);
+    }
+
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data,
+      include: {
+        plan: true,
+        _count: { select: { memberships: true } },
+        googleConnection: true,
+        waSessions: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        actorType: 'platform',
+        actorUserId,
+        action: 'tenant.updated',
+        entityType: 'tenant',
+        entityId: tenantId,
+        metadata: {
+          changes: {
+            name: data.name ? { from: tenant.name, to: data.name } : undefined,
+            slug: data.slug ? { from: tenant.slug, to: data.slug } : undefined,
+            plan: nextPlanName ? { from: tenant.plan.name, to: nextPlanName } : undefined,
+          },
+          actorRole,
+        },
+      },
+    });
+
+    return this.tenantView(updated);
+  }
+
+  private tenantView(t: {
+    id: string;
+    slug: string;
+    name: string;
+    status: string;
+    planId: string;
+    plan: { code: string; name: string };
+    createdAt: Date;
+    _count: { memberships: number };
+    googleConnection: { status: string; revokedAt: Date | null } | null;
+    waSessions: Array<{ status: string }>;
+  }): PlatformTenant {
+    return {
+      id: t.id,
+      slug: t.slug,
+      name: t.name,
+      status: t.status,
+      planId: t.planId,
+      plan: { code: t.plan.code, name: t.plan.name },
+      members: t._count.memberships,
+      driveConnected: Boolean(
+        t.googleConnection && t.googleConnection.status === 'connected' && !t.googleConnection.revokedAt,
+      ),
+      waStatus: t.waSessions[0]?.status ?? null,
+      createdAt: t.createdAt,
     };
   }
 
