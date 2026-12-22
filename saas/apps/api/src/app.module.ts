@@ -3,6 +3,7 @@ import { AuthModule } from './auth/auth.module';
 import { ConfigModule } from './config.module';
 import { GoogleModule } from './google/google.module';
 import { HealthModule } from './health/health.module';
+import { MembersModule } from './members/members.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
@@ -18,6 +19,7 @@ import { TenantsModule } from './tenants/tenants.module';
     TenantsModule,
     GoogleModule,
     OrdersModule,
+    MembersModule,
   ],
 })
 export class AppModule {}

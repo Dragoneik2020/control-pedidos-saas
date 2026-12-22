@@ -2,12 +2,11 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { apiGet, INTERNAL_API, PUBLIC_API } from '../../../lib/api';
 import type { DriveStatus, TenantPanelData } from '../../../lib/panel-types';
+import TeamCard, { type MemberItem } from './team-card';
 
-const ROLE_LABEL: Record<string, string> = {
-  owner: 'Dueño',
-  admin: 'Administrador',
-  operator: 'Operador',
-};
+interface MeResponse {
+  user: { id: string };
+}
 
 const DRIVE_NOTICE: Record<string, { text: string; ok: boolean }> = {
   conectado: { text: 'Google Drive conectado correctamente.', ok: true },
@@ -33,6 +32,15 @@ export default async function ConfiguracionPage({
   const statusRes = await apiGet<DriveStatus>(`/api/v1/tenants/${tenant.id}/google/status`);
   const drive = statusRes.data;
   const notice = driveParam ? DRIVE_NOTICE[driveParam] : undefined;
+
+  const [meRes, membersRes] = await Promise.all([
+    apiGet<MeResponse>('/api/v1/auth/me'),
+    apiGet<MemberItem[]>(`/api/v1/tenants/${tenant.id}/members`),
+  ]);
+  const members = membersRes.data ?? [];
+  const canManage = role === 'owner' || role === 'admin';
+  const isOwner = role === 'owner';
+  const currentUserId = meRes.data?.user.id ?? '';
 
   async function createSheet(): Promise<void> {
     'use server';
@@ -127,11 +135,20 @@ export default async function ConfiguracionPage({
           </ul>
         </section>
 
-        <section className="panel-card">
-          <h2>Equipo</h2>
-          <span className="pill">{ROLE_LABEL[role] ?? role}</span>
-          <p>Invitaciones y roles se habilitan en la siguiente entrega.</p>
-        </section>
+        {membersRes.ok ? (
+          <TeamCard
+            tenantId={tenant.id}
+            members={members}
+            canManage={canManage}
+            isOwner={isOwner}
+            currentUserId={currentUserId}
+          />
+        ) : (
+          <section className="panel-card">
+            <h2>Equipo</h2>
+            <p>No se pudo cargar el equipo.</p>
+          </section>
+        )}
 
         <section className="panel-card">
           <h2>WhatsApp</h2>
