@@ -61,6 +61,26 @@ export class GoogleController {
     return this.google.createSheet(user.id, tenantId);
   }
 
+  /** Verifica la estructura de la hoja. */
+  @Post('tenants/:tenantId/drive/sheets/verify')
+  @UseGuards(AuthGuard)
+  async verifySheet(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+  ): Promise<{ ok: boolean; issues: Array<{ code: string; message: string }>; title: string }> {
+    return this.google.verifySheet(user.id, tenantId);
+  }
+
+  /** Repara la hoja sin borrar datos. */
+  @Post('tenants/:tenantId/drive/sheets/repair')
+  @UseGuards(AuthGuard)
+  async repairSheet(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+  ): Promise<{ ok: boolean; issues: Array<{ code: string; message: string }> }> {
+    return this.google.repairSheet(user.id, tenantId);
+  }
+
   /** Desconecta la cuenta de Google del negocio (solo dueño). */
   @Post('tenants/:tenantId/google/disconnect')
   @UseGuards(AuthGuard)

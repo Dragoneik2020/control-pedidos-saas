@@ -11,6 +11,16 @@ interface MeResponse {
 const DRIVE_NOTICE: Record<string, { text: string; ok: boolean }> = {
   conectado: { text: 'Google Drive conectado correctamente.', ok: true },
   'hoja-creada': { text: 'Hoja de pedidos creada y vinculada.', ok: true },
+  'verificado-ok': { text: 'Hoja verificada: la estructura está correcta.', ok: true },
+  'verificado-issues': {
+    text: 'La hoja tiene problemas de estructura. Pulsa "Reparar hoja" para corregirlos.',
+    ok: false,
+  },
+  'reparada-ok': { text: 'Hoja reparada y verificada correctamente.', ok: true },
+  'reparada-issues': {
+    text: 'La hoja sigue con problemas después de repararla. Revisa que tengas permisos sobre el archivo.',
+    ok: false,
+  },
   desconectado: { text: 'Cuenta de Google desconectada.', ok: true },
   cancelado: { text: 'Cancelaste la conexión con Google.', ok: false },
   error: { text: 'No se pudo completar la conexión con Google. Inténtalo de nuevo.', ok: false },
@@ -53,6 +63,30 @@ export default async function ConfiguracionPage({
     redirect(`/${slug}/configuracion?drive=${created.ok ? 'hoja-creada' : 'error'}`);
   }
 
+  async function sheetAction(action: 'verify' | 'repair'): Promise<void> {
+    const cookieHeader = (await cookies()).toString();
+    const res = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/drive/sheets/${action}`, {
+      method: 'POST',
+      headers: { cookie: cookieHeader },
+      cache: 'no-store',
+    });
+    const data = res.ok ? ((await res.json()) as { ok?: boolean }) : null;
+    if (action === 'verify') {
+      redirect(`/${slug}/configuracion?drive=${data?.ok ? 'verificado-ok' : 'verificado-issues'}`);
+    }
+    redirect(`/${slug}/configuracion?drive=${data?.ok ? 'reparada-ok' : 'reparada-issues'}`);
+  }
+
+  async function verifySheet(): Promise<void> {
+    'use server';
+    await sheetAction('verify');
+  }
+
+  async function repairSheet(): Promise<void> {
+    'use server';
+    await sheetAction('repair');
+  }
+
   return (
     <>
       <p className="eyebrow">Configuración</p>
@@ -72,16 +106,30 @@ export default async function ConfiguracionPage({
               <span className="pill pill-ok">Conectado</span>
               <p>{drive.googleEmail ?? 'Cuenta de Google conectada'}</p>
               {drive.sheet ? (
-                <p>
-                  Hoja vinculada (esquema v{drive.sheet.schemaVersion}) ·{' '}
-                  <a
-                    href={`https://docs.google.com/spreadsheets/d/${drive.sheet.spreadsheetId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Abrir en Google Sheets
-                  </a>
-                </p>
+                <>
+                  <p>
+                    Hoja vinculada (esquema v{drive.sheet.schemaVersion}) ·{' '}
+                    <a
+                      href={`https://docs.google.com/spreadsheets/d/${drive.sheet.spreadsheetId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Abrir en Google Sheets
+                    </a>
+                  </p>
+                  <div className="form-row sheet-actions">
+                    <form action={verifySheet}>
+                      <button className="button button-ghost" type="submit">
+                        Verificar hoja
+                      </button>
+                    </form>
+                    <form action={repairSheet}>
+                      <button className="button button-ghost" type="submit">
+                        Reparar hoja
+                      </button>
+                    </form>
+                  </div>
+                </>
               ) : (
                 <form action={createSheet}>
                   <button className="button button-primary" type="submit">

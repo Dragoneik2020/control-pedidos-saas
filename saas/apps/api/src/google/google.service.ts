@@ -172,6 +172,51 @@ export class GoogleService {
     };
   }
 
+  /** Verifica la estructura de la hoja y actualiza su estado. */
+  async verifySheet(
+    userId: string,
+    tenantId: string,
+  ): Promise<{ ok: boolean; issues: Array<{ code: string; message: string }>; title: string }> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    const { client, spreadsheetId } = await this.getSheetClient(tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    await this.saveSheetState(tenantId, spreadsheetId, state.issues);
+    return { ok: state.issues.length === 0, issues: state.issues, title: state.title };
+  }
+
+  /** Repara encabezados/pestañas faltantes sin borrar datos y revalida. */
+  async repairSheet(
+    userId: string,
+    tenantId: string,
+  ): Promise<{ ok: boolean; issues: Array<{ code: string; message: string }> }> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    const { client, spreadsheetId } = await this.getSheetClient(tenantId);
+    await client.repairSchema(spreadsheetId, tenantId);
+    const state = await client.readState(spreadsheetId, { tenantId });
+    await this.saveSheetState(tenantId, spreadsheetId, state.issues);
+    return { ok: state.issues.length === 0, issues: state.issues };
+  }
+
+  private async saveSheetState(
+    tenantId: string,
+    spreadsheetId: string,
+    issues: Array<{ code: string; message: string }>,
+  ): Promise<void> {
+    const sheet = await this.prisma.tenantSheet.findFirst({
+      where: { tenantId, spreadsheetId },
+      orderBy: { installedAt: 'desc' },
+    });
+    if (!sheet) return;
+    await this.prisma.tenantSheet.update({
+      where: { id: sheet.id },
+      data: {
+        status: issues.length === 0 ? 'ok' : 'needs_repair',
+        lastVerifiedAt: new Date(),
+        lastError: issues[0]?.message ?? null,
+      },
+    });
+  }
+
   /** Desconecta Drive: revoca el token en Google (mejor esfuerzo) y marca la conexión. */
   async disconnect(userId: string, tenantId: string): Promise<{ ok: true }> {
     await this.requireMembership(userId, tenantId, ['owner']);

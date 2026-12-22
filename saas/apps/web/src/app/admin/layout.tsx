@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { apiGet } from '../../lib/api';
 
 export const metadata: Metadata = { title: 'Administración' };
 
@@ -10,7 +11,16 @@ const SECTIONS = [
   { href: '#auditoria', label: 'Auditoría' },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+interface MeResponse {
+  user: { name: string | null; email: string };
+  platformRole: string | null;
+}
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const me = await apiGet<MeResponse>('/api/v1/auth/me');
+  const platformRole = me.data?.platformRole ?? null;
+  const allowed = platformRole === 'admin' || platformRole === 'support';
+
   return (
     <div className="shell">
       <header className="wrap topbar">
@@ -20,16 +30,41 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </span>
           Control de Pedidos
         </Link>
-        <span className="pill">Panel SaaS</span>
+        <span className="pill">
+          Panel SaaS{allowed ? ` · ${platformRole === 'admin' ? 'Admin' : 'Soporte'}` : ''}
+        </span>
       </header>
-      <nav className="wrap admin-nav" aria-label="Secciones del panel SaaS">
-        {SECTIONS.map((section) => (
-          <a key={section.href} href={section.href} className="admin-nav-link">
-            {section.label}
-          </a>
-        ))}
-      </nav>
-      <main className="wrap panel-main">{children}</main>
+
+      {allowed ? (
+        <>
+          <nav className="wrap admin-nav" aria-label="Secciones del panel SaaS">
+            {SECTIONS.map((section) => (
+              <a key={section.href} href={section.href} className="admin-nav-link">
+                {section.label}
+              </a>
+            ))}
+          </nav>
+          <main className="wrap panel-main">{children}</main>
+        </>
+      ) : (
+        <main className="wrap panel-main">
+          <section className="panel-card panel-wide">
+            <h2>Acceso restringido</h2>
+            <p>Este panel es solo para administradores de la plataforma.</p>
+            {me.data ? (
+              <p>
+                Tu cuenta ({me.data.user.email}) no tiene rol de plataforma.
+              </p>
+            ) : (
+              <p>Inicia sesión con una cuenta autorizada.</p>
+            )}
+            <Link className="button button-primary" href="/login">
+              Iniciar sesión
+            </Link>
+          </section>
+        </main>
+      )}
+
       <footer className="wrap footer">
         <div className="footer-row">
           <span>Panel SaaS · administración de la plataforma</span>
