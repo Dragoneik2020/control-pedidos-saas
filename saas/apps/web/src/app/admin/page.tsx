@@ -1,4 +1,5 @@
 import { apiGet, formatClp } from '../../lib/api';
+import AuditLog from './audit-log';
 import KpiGrid, { type KpiDetails, type KpiMetrics } from './kpi-grid';
 import TenantCard, { type PlanOption } from './tenant-card';
 
@@ -120,12 +121,11 @@ export default async function AdminPage() {
 
       <section id="auditoria">
         <h2 className="admin-section-title">Auditoría</h2>
-        <section className="panel-card panel-wide">
-          <p>
-            Las acciones de plataforma (cambio de estado de negocios, impersonaciones) se registran en
-            <code> audit_log</code>. La vista con filtros llega en la siguiente entrega.
-          </p>
-        </section>
+        <p className="admin-hint">
+          Acciones de plataforma y de los negocios registradas en <code>audit_log</code>. Filtra por negocio, acción,
+          actor o rango de fechas.
+        </p>
+        <AuditLog tenants={tenants.map((t) => ({ id: t.id, name: t.name, slug: t.slug }))} />
       </section>
     </>
   );

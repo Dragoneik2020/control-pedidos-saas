@@ -34,7 +34,39 @@ export interface UpdateTenantInput {
   planId?: unknown;
 }
 
+export interface AuditQuery {
+  tenantId?: string;
+  action?: string;
+  actor?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+  limit?: string;
+}
+
+export interface AuditItem {
+  id: string;
+  createdAt: Date;
+  action: string;
+  actorType: string;
+  actor: { id: string; name: string | null; email: string } | null;
+  tenant: { id: string; name: string; slug: string } | null;
+  entityType: string | null;
+  entityId: string | null;
+  metadata: unknown;
+}
+
+export interface AuditResult {
+  items: AuditItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  actions: string[];
+}
+
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface PlatformDetails {
   tenants: Array<{
@@ -381,6 +413,103 @@ export class PlatformService {
   /** Planes de la plataforma. */
   async plans(): Promise<Plan[]> {
     return this.prisma.plan.findMany({ orderBy: { priceClp: 'asc' } });
+  }
+
+  /** Registro de auditoría con filtros y paginación (solo lectura). */
+  async audit(query: AuditQuery): Promise<AuditResult> {
+    const tenantId = (query.tenantId ?? '').trim();
+    if (tenantId && !UUID_RE.test(tenantId)) throw new BadRequestException('Negocio inválido.');
+
+    const action = (query.action ?? '').trim();
+    if (action.length > 80) throw new BadRequestException('Acción inválida.');
+    const actor = (query.actor ?? '').trim();
+    if (actor.length > 120) throw new BadRequestException('Búsqueda de actor demasiado larga.');
+
+    const from = this.parseDate(query.from, 'desde');
+    const to = this.parseDate(query.to, 'hasta');
+    if (from && to) {
+      const endOfDay = new Date(to.getTime() + 24 * 60 * 60 * 1000 - 1);
+      if (from.getTime() > endOfDay.getTime()) {
+        throw new BadRequestException('La fecha "desde" no puede ser posterior a "hasta".');
+      }
+    }
+
+    const parsedPage = Number.parseInt(query.page ?? '', 10);
+    const parsedLimit = Number.parseInt(query.limit ?? '', 10);
+    const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 100) : 25;
+
+    const where: {
+      tenantId?: string;
+      action?: string;
+      createdAt?: { gte?: Date; lte?: Date };
+      actorUser?: { is: { OR: Array<{ email?: { contains: string; mode: 'insensitive' }; name?: { contains: string; mode: 'insensitive' } }> } };
+    } = {};
+    if (tenantId) where.tenantId = tenantId;
+    if (action) where.action = action;
+    if (from || to) {
+      where.createdAt = {};
+      if (from) where.createdAt.gte = from;
+      if (to) where.createdAt.lte = new Date(to.getTime() + 24 * 60 * 60 * 1000 - 1);
+    }
+    if (actor) {
+      where.actorUser = {
+        is: {
+          OR: [
+            { email: { contains: actor, mode: 'insensitive' } },
+            { name: { contains: actor, mode: 'insensitive' } },
+          ],
+        },
+      };
+    }
+
+    const [rows, total, actionRows] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          tenant: { select: { id: true, name: true, slug: true } },
+          actorUser: { select: { id: true, email: true, name: true } },
+        },
+      }),
+      this.prisma.auditLog.count({ where }),
+      this.prisma.auditLog.groupBy({ by: ['action'], orderBy: { action: 'asc' } }),
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        id: String(row.id),
+        createdAt: row.createdAt,
+        action: row.action,
+        actorType: row.actorType,
+        actor: row.actorUser,
+        tenant: row.tenant,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        metadata: row.metadata,
+      })),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      actions: actionRows.map((a) => a.action),
+    };
+  }
+
+  /** Convierte YYYY-MM-DD en fecha UTC de inicio de día; lanza 400 si es inválida. */
+  private parseDate(value: string | undefined, label: string): Date | null {
+    const raw = (value ?? '').trim();
+    if (!raw) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      throw new BadRequestException(`Fecha "${label}" inválida (usa AAAA-MM-DD).`);
+    }
+    const date = new Date(`${raw}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) {
+      throw new BadRequestException(`Fecha "${label}" inválida.`);
+    }
+    return date;
   }
 
   /** Suspende o reactiva un negocio (solo admin de plataforma). */

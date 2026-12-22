@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import type { Plan } from '@prisma/client';
 import { PlatformGuard, type PlatformRequest } from './platform.guard';
 import {
   PlatformService,
+  type AuditQuery,
+  type AuditResult,
   type PlatformDetails,
   type PlatformMetrics,
   type PlatformTenant,
@@ -36,6 +38,12 @@ export class PlatformController {
   @Get('plans')
   async plans(): Promise<Plan[]> {
     return this.platform.plans();
+  }
+
+  /** Registro de auditoría con filtros (negocio, acción, actor, fechas) y paginación. */
+  @Get('audit')
+  async audit(@Query() query: AuditQuery): Promise<AuditResult> {
+    return this.platform.audit(query ?? {});
   }
 
   /** Edita nombre, slug y plan de un negocio. */

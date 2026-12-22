@@ -1389,6 +1389,128 @@ button.button-ghost {
   margin-top: 0.4rem;
 }
 
+/* Auditoría en el panel SaaS */
+.audit-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.audit-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.8rem;
+  align-items: end;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 1rem 1.1rem;
+}
+
+.audit-filters .field {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.audit-filters .field input,
+.audit-filters .field select {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.86rem;
+}
+
+.audit-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
+
+.audit-filter-actions .button {
+  margin-top: 0;
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  font-size: 0.86rem;
+}
+
+.audit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 2fr);
+  gap: 0.8rem;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 0.8rem 1rem;
+  font-size: 0.86rem;
+}
+
+.audit-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.audit-when {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.audit-when .admin-meta {
+  overflow-wrap: anywhere;
+}
+
+.audit-detail code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.audit-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.audit-pager-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.audit-pager-actions .button {
+  margin-top: 0;
+  min-height: 2.3rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 1080px) {
+  .audit-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .audit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .audit-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .audit-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 860px) {
   .admin-edit-form {
     grid-template-columns: 1fr;
