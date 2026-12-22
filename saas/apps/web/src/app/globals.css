@@ -22,6 +22,12 @@
   box-sizing: border-box;
 }
 
+img,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
 html,
 body {
   margin: 0;
@@ -75,6 +81,7 @@ textarea:focus-visible {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -107,6 +114,7 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 0.35rem 0.8rem;
@@ -114,6 +122,7 @@ textarea:focus-visible {
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .pill-dot {
@@ -127,7 +136,7 @@ textarea:focus-visible {
   flex: 1;
   display: flex;
   align-items: center;
-  padding: clamp(2.5rem, 7vw, 5.5rem) 0 3rem;
+  padding-block: clamp(2.5rem, 7vw, 5.5rem) 3rem;
 }
 
 .hero-grid {
@@ -291,7 +300,7 @@ button.button-ghost {
   flex: 1;
   display: flex;
   align-items: center;
-  padding: 3rem 0;
+  padding-block: 3rem;
 }
 
 .simple-card {
@@ -310,7 +319,8 @@ button.button-ghost {
 }
 
 .back-link {
-  display: inline-block;
+  display: block;
+  width: fit-content;
   margin-top: 2rem;
   color: var(--accent);
   font-weight: 600;
@@ -433,7 +443,7 @@ button.button-ghost {
 /* Arquitectura de paneles */
 .panel-main {
   flex: 1;
-  padding: 2.5rem 0 3rem;
+  padding-block: 2.5rem 3rem;
 }
 
 .panel-title {
@@ -892,13 +902,14 @@ button.button-ghost {
 
 .team-member {
   display: grid;
-  flex: 1;
-  min-width: 10rem;
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .team-email {
   color: var(--text-muted);
   font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 .team-remove {
@@ -910,7 +921,7 @@ button.button-ghost {
 
 .team-invite {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 0.6rem;
   align-items: end;
   margin-top: 1rem;
@@ -1053,6 +1064,22 @@ button.button-ghost {
 
   .agenda-items li .order-status {
     justify-self: start;
+  }
+
+  .team-list li {
+    align-items: stretch;
+  }
+
+  .team-list select,
+  .team-invite select,
+  .team-remove,
+  .team-invite .button {
+    width: 100%;
+  }
+
+  .order-actions select,
+  .order-actions .button {
+    width: 100%;
   }
 }
 
