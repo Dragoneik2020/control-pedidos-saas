@@ -14,6 +14,7 @@ import {
 import type { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { GoogleService } from '../google/google.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export type OrderScope = 'active' | 'history' | 'all';
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
@@ -44,6 +45,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly google: GoogleService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Lista pedidos leyendo la hoja del negocio (requiere membresía activa). */
@@ -103,7 +105,9 @@ export class OrdersService {
       paid: input.paid,
     };
     await client.appendOrder({ spreadsheetId, row, order, nextOrderSeq: seq + 1 });
-    return { ...order, location: 'pedidos', sheetRow: row };
+    const created: OrderRecord = { ...order, location: 'pedidos', sheetRow: row };
+    await this.notifications.enqueueForOrder(tenantId, created, 'nuevo');
+    return created;
   }
 
   /** Cambia el estado y mueve el pedido entre Pedidos e Historial si corresponde. */
@@ -138,7 +142,11 @@ export class OrdersService {
       });
       finalRow = toRow;
     }
-    return { ...updated, location: target, sheetRow: finalRow };
+    const result: OrderRecord = { ...updated, location: target, sheetRow: finalRow };
+    if (input.status !== 'Pendiente') {
+      await this.notifications.enqueueForOrder(tenantId, result, input.status);
+    }
+    return result;
   }
 
   /** Marca o desmarca el pago de un pedido. */

@@ -4,6 +4,7 @@ import { ConfigModule } from './config.module';
 import { GoogleModule } from './google/google.module';
 import { HealthModule } from './health/health.module';
 import { MembersModule } from './members/members.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
@@ -22,6 +23,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     OrdersModule,
     MembersModule,
     WhatsappModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}
