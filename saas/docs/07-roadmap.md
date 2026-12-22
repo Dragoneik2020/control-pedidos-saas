@@ -73,7 +73,7 @@ gestionar pedidos desde el panel, con datos en su hoja.
       Drive, pedidos activos, historial, agenda, formulario, configuración.
 - [x] `T-113` Pruebas: unitarias de fechas/IDs/límites, integración de
       aislamiento entre tenants, flujo crear pedido contra hoja simulada.
-- [~] `T-114` Despliegue staging en Dokploy (VPS): Dockerfiles de `web`, `api`
+- [x] `T-114` Despliegue staging en Dokploy (VPS): Dockerfiles de `web`, `api`
       y `worker`, `docker-compose.prod.yml`, variables en Environment, dominio
       `pedidos.rincon-z.cl` con HTTPS (Let's Encrypt) y path `/api`, backups
       iniciales de Postgres y monitoreo basico (ver `infra/DOKPLOY.md`).
@@ -81,8 +81,8 @@ gestionar pedidos desde el panel, con datos en su hoja.
       DNS apuntando. El build en VPS (2 GB RAM) satura el servidor y tumba
       Dokploy; se migro el compose a imagenes precompiladas GHCR (workflow
       `.github/workflows/build-saas-images.yml`) para desplegar por pull.
-      Pendiente: confirmar paquete GHCR accesible para Dokploy, redeploy
-      exitoso y verificacion /healthz /readyz /login.
+      Confirmado: GHCR accesible desde Dokploy, redeploy por pull exitoso y
+      `/healthz`/`/readyz` responden 200.
 
 **Criterio de salida:** un usuario nuevo crea su negocio, conecta su Google,
 crea su hoja, registra/edita/entrega pedidos y los ve reflejados en su Google
@@ -124,19 +124,21 @@ pendientes y se envían al recuperarse.
 
 **Objetivo:** operar el negocio de SaaS: administrar clientes, cobrar y medir.
 
-- [ ] `T-301` Panel SaaS: métricas, listado y detalle de negocios.
-- [ ] `T-302` Acciones de administración: cambiar plan, suspender/reactivar
+- [x] `T-301` Panel SaaS: métricas, listado y detalle de negocios.
+- [x] `T-302` Acciones de administración: cambiar plan, suspender/reactivar
       (bloquea escrituras, cierra sesión WhatsApp), auditoría.
-- [ ] `T-303` Impersonación con motivo y banner; registrar todo.
-- [ ] `T-304` CRUD de planes y enforcement de límites en backend (pedidos,
+- [x] `T-303` Impersonación con motivo y banner; registrar todo.
+- [x] `T-304` CRUD de planes y enforcement de límites en backend (pedidos,
       miembros, sesiones, mensajes) con mensajes de upgrade claros.
-- [ ] `T-305` Suscripciones y webhooks del proveedor de pagos (Stripe o
+- [x] `T-305` Suscripciones y webhooks del proveedor de pagos (Stripe o
       Mercado Pago), portal de cliente, estados `past_due`/`canceled`.
-- [ ] `T-306` Prueba gratuita con vencimiento y recordatorios por correo.
-- [ ] `T-307` Pantalla de facturación del negocio (plan, uso, portal).
+      Proveedor: Mercado Pago (modo simulado mientras no haya credenciales).
+- [x] `T-306` Prueba gratuita con vencimiento y recordatorios por correo.
+      Trial de 15 días; revisión al arrancar y cada 6 h; aviso 3 días antes.
+- [x] `T-307` Pantalla de facturación del negocio (plan, uso, portal).
 - [ ] `T-308` Correos transaccionales mínimos (bienvenida, invitación, pago
       fallido, trial por vencer).
-- [ ] `T-309` Auditoría en el panel SaaS con filtros.
+- [x] `T-309` Auditoría en el panel SaaS con filtros.
 
 **Criterio de salida:** puedes dar de alta un negocio de prueba, cobrarle (en
 modo test del proveedor), suspenderlo por falta de pago y reactivarlo, con todo
@@ -178,7 +180,8 @@ en el SaaS sin pérdida de datos, con backups y runbooks probados.
 - Google Calendar opcional por tenant (scope aparte) o exportación `.ics`.
 - Recordatorios de entrega, informes de ventas, multi-sucursal, campos
   personalizados.
-- App móvil/PWA instalable.
+- [x] App móvil/PWA instalable (manifest, service worker y botón de
+  instalación en el panel).
 
 ---
 
