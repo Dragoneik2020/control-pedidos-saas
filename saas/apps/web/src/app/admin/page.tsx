@@ -52,14 +52,19 @@ export default async function AdminPage() {
 
   return (
     <>
-      <section id="resumen">
+      <section id="resumen" className="admin-section">
         <h2 className="admin-section-title">Resumen</h2>
         <p className="admin-hint">Pulsa una tarjeta para ver el detalle de esa métrica.</p>
         <KpiGrid metrics={metrics} details={details} />
       </section>
 
-      <section id="negocios">
-        <h2 className="admin-section-title">Negocios ({tenants.length})</h2>
+      <section id="negocios" className="admin-section">
+        <h2 className="admin-section-title">
+          Negocios <span className="admin-section-count">{tenants.length}</span>
+        </h2>
+        <p className="admin-hint">
+          Edita nombre, enlace y plan de cada negocio; entra como negocio o cambia su estado.
+        </p>
         {tenants.length === 0 ? (
           <section className="panel-card panel-wide">
             <p>Sin negocios registrados todavía.</p>
@@ -86,12 +91,15 @@ export default async function AdminPage() {
         )}
       </section>
 
-      <section id="planes">
+      <section id="planes" className="admin-section">
         <h2 className="admin-section-title">Planes</h2>
+        <p className="admin-hint">
+          Crea y edita los planes del SaaS. Un plan en uso no se puede eliminar: desactívalo.
+        </p>
         <PlanManager plans={plans} canManage={isPlatformAdmin} />
       </section>
 
-      <section id="auditoria">
+      <section id="auditoria" className="admin-section">
         <h2 className="admin-section-title">Auditoría</h2>
         <p className="admin-hint">
           Acciones de plataforma y de los negocios registradas en <code>audit_log</code>. Filtra por negocio, acción,
