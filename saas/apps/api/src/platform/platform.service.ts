@@ -11,7 +11,6 @@ export interface PlatformMetrics {
   driveConnected: number;
   sheets: number;
   ordersIndexed: number;
-  monthlyRevenueClp: number;
 }
 
 export interface PlatformTenant {
@@ -80,14 +79,6 @@ export interface PlatformDetails {
     status: string;
     installedAt: Date;
   }>;
-  subscriptions: Array<{
-    tenantName: string;
-    tenantSlug: string;
-    planName: string;
-    priceClp: number;
-    status: string;
-    currentPeriodEnd: Date | null;
-  }>;
 }
 
 const VALID_STATUSES = ['trial', 'active', 'past_due', 'suspended', 'canceled'];
@@ -98,7 +89,7 @@ export class PlatformService {
 
   /** Métricas reales de la plataforma. */
   async metrics(): Promise<PlatformMetrics> {
-    const [tenantCount, byStatus, users, memberships, pendingInvitations, whatsappConnected, driveConnected, sheets, ordersIndexed, subscriptions] =
+    const [tenantCount, byStatus, users, memberships, pendingInvitations, whatsappConnected, driveConnected, sheets, ordersIndexed] =
       await Promise.all([
         this.prisma.tenant.count(),
         this.prisma.tenant.groupBy({ by: ['status'], _count: { _all: true } }),
@@ -109,10 +100,6 @@ export class PlatformService {
         this.prisma.googleConnection.count({ where: { revokedAt: null, status: 'connected' } }),
         this.prisma.tenantSheet.count(),
         this.prisma.tenantOrderIndex.count(),
-        this.prisma.subscription.findMany({
-          where: { status: 'active', currentPeriodEnd: { gt: new Date() } },
-          include: { plan: true },
-        }),
       ]);
 
     const statusMap: Record<string, number> = {};
@@ -127,7 +114,6 @@ export class PlatformService {
       driveConnected,
       sheets,
       ordersIndexed,
-      monthlyRevenueClp: subscriptions.reduce((sum, s) => sum + s.plan.priceClp, 0),
     };
   }
 
@@ -160,7 +146,7 @@ export class PlatformService {
   /** Detalle real detrás de cada tarjeta del resumen. */
   async details(): Promise<PlatformDetails> {
     const now = new Date();
-    const [tenants, users, memberships, invitations, drive, whatsapp, sheets, subscriptions] =
+    const [tenants, users, memberships, invitations, drive, whatsapp, sheets] =
       await Promise.all([
         this.prisma.tenant.findMany({ include: { plan: true }, orderBy: { createdAt: 'desc' } }),
         this.prisma.user.findMany({
@@ -190,11 +176,6 @@ export class PlatformService {
         this.prisma.tenantSheet.findMany({
           include: { tenant: true },
           orderBy: { installedAt: 'desc' },
-        }),
-        this.prisma.subscription.findMany({
-          where: { status: 'active', currentPeriodEnd: { gt: now } },
-          include: { plan: true, tenant: true },
-          orderBy: { currentPeriodEnd: 'asc' },
         }),
       ]);
 
@@ -251,14 +232,6 @@ export class PlatformService {
         spreadsheetTitle: s.spreadsheetTitle,
         status: s.status,
         installedAt: s.installedAt,
-      })),
-      subscriptions: subscriptions.map((s) => ({
-        tenantName: s.tenant.name,
-        tenantSlug: s.tenant.slug,
-        planName: s.plan.name,
-        priceClp: s.plan.priceClp,
-        status: s.status,
-        currentPeriodEnd: s.currentPeriodEnd,
       })),
     };
   }

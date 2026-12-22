@@ -12,7 +12,6 @@ export interface KpiMetrics {
   driveConnected: number;
   sheets: number;
   ordersIndexed: number;
-  monthlyRevenueClp: number;
 }
 
 export interface KpiDetails {
@@ -69,14 +68,6 @@ export interface KpiDetails {
     status: string;
     installedAt: string;
   }>;
-  subscriptions: Array<{
-    tenantName: string;
-    tenantSlug: string;
-    planName: string;
-    priceClp: number;
-    status: string;
-    currentPeriodEnd: string | null;
-  }>;
 }
 
 type KpiKey =
@@ -88,8 +79,7 @@ type KpiKey =
   | 'invitaciones'
   | 'drive'
   | 'whatsapp'
-  | 'hojas'
-  | 'ingreso';
+  | 'hojas';
 
 const STATUS_LABEL: Record<string, string> = {
   trial: 'Prueba',
@@ -104,14 +94,6 @@ const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrador',
   operator: 'Operador',
 };
-
-function clp(value: number): string {
-  return new Intl.NumberFormat('es-CL', {
-    style: 'currency',
-    currency: 'CLP',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
 
 function fmtDate(value: string | null): string {
   if (!value) return '—';
@@ -169,7 +151,6 @@ export default function KpiGrid({
     { key: 'drive', value: String(metrics.driveConnected), label: 'Drive conectado' },
     { key: 'whatsapp', value: String(metrics.whatsappConnected), label: 'WhatsApp conectado' },
     { key: 'hojas', value: String(metrics.sheets), label: 'Hojas creadas' },
-    { key: 'ingreso', value: clp(metrics.monthlyRevenueClp), label: 'Ingreso mensual' },
   ];
 
   function renderDetail(key: KpiKey): { title: string; href?: string; hrefLabel?: string; body: ReactNode } {
@@ -359,28 +340,6 @@ export default function KpiGrid({
                     subtitle={`${s.tenantName} · ${s.spreadsheetId}`}
                     meta={`Instalada ${fmtDate(s.installedAt)}`}
                     badge={s.status === 'ok' ? 'OK' : s.status}
-                  />
-                ))}
-              </ul>
-            ),
-        };
-      }
-      case 'ingreso': {
-        return {
-          title: 'Ingreso mensual recurrente',
-          href: '#planes',
-          hrefLabel: 'Ver planes',
-          body:
-            details.subscriptions.length === 0 ? (
-              <Empty text="No hay suscripciones activas; los negocios están en plan Prueba ($0)." />
-            ) : (
-              <ul className="kpi-detail-list">
-                {details.subscriptions.map((s, i) => (
-                  <DetailRow
-                    key={`${s.tenantSlug}-${i}`}
-                    title={`${s.tenantName} · ${s.planName}`}
-                    subtitle={s.currentPeriodEnd ? `Renueva ${fmtDate(s.currentPeriodEnd)}` : undefined}
-                    meta={`${clp(s.priceClp)}/mes`}
                   />
                 ))}
               </ul>

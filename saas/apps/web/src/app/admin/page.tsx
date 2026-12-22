@@ -60,7 +60,6 @@ export default async function AdminPage() {
     drive: [],
     whatsapp: [],
     sheets: [],
-    subscriptions: [],
   };
 
   return (
