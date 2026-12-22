@@ -27,7 +27,7 @@ export const envSchema = z.object({
   API_INTERNAL_URL: z.string().default('http://localhost:3001'),
   SENTRY_DSN: z.string().default(''),
   /** Días de prueba gratuita al crear un negocio. */
-  TRIAL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  TRIAL_DAYS: z.coerce.number().int().min(1).max(90).default(15),
   /** Días antes del vencimiento en que se envía el recordatorio. */
   TRIAL_REMINDER_DAYS: z.coerce.number().int().min(1).max(30).default(3),
   /** Cada cuántas horas corre la revisión de trials. */
