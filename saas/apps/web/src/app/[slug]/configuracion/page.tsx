@@ -53,7 +53,7 @@ export default async function ConfiguracionPage({
       headers: { cookie: cookieHeader },
       cache: 'no-store',
     });
-    redirect(`/${slug}/configuracion?drive=${done.ok ? 'desconectado' : 'error'}`);
+    redirect(done.ok ? '/?drive=desconectado' : `/${slug}/configuracion?drive=error`);
   }
 
   return (
