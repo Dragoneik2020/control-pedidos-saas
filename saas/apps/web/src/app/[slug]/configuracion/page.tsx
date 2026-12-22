@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { apiGet, INTERNAL_API, PUBLIC_API } from '../../../lib/api';
 import type { DriveStatus, TenantPanelData } from '../../../lib/panel-types';
 import TeamCard, { type MemberItem } from './team-card';
+import WhatsappCard from './whatsapp-card';
 
 interface MeResponse {
   user: { id: string };
@@ -198,11 +199,7 @@ export default async function ConfiguracionPage({
           </section>
         )}
 
-        <section className="panel-card">
-          <h2>WhatsApp</h2>
-          <span className="pill pill-warn">Sin conectar</span>
-          <p>La conexión por QR con OpenWA llega en la Fase 2.</p>
-        </section>
+        <WhatsappCard tenantId={tenant.id} />
 
         <section className="panel-card">
           <h2>Plan y facturación</h2>

@@ -950,6 +950,20 @@ button.button-ghost {
   margin-top: 0.6rem;
 }
 
+/* QR de WhatsApp */
+.qr-box {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.qr-box img {
+  border-radius: 12px;
+  background: #fff;
+  padding: 0.5rem;
+}
+
 @media (max-width: 860px) {
   .hero-grid {
     grid-template-columns: 1fr;

@@ -8,6 +8,7 @@ import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { TenantsModule } from './tenants/tenants.module';
+import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { TenantsModule } from './tenants/tenants.module';
     GoogleModule,
     OrdersModule,
     MembersModule,
+    WhatsappModule,
   ],
 })
 export class AppModule {}

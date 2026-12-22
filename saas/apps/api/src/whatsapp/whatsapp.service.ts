@@ -1,0 +1,177 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { Tenant } from '@prisma/client';
+import { getConfig } from '../config';
+import { PrismaService } from '../prisma/prisma.service';
+
+interface OpenwaSession {
+  id: string;
+  name: string;
+  status: string;
+  phone: string | null;
+  pushName: string | null;
+  connectedAt: string | null;
+  lastError: string | null;
+}
+
+export interface WhatsappStatus {
+  connected: boolean;
+  status: string;
+  phone: string | null;
+  qrCode: string | null;
+}
+
+@Injectable()
+export class WhatsappService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Estado de la sesión WhatsApp del negocio. */
+  async status(userId: string, tenantId: string): Promise<WhatsappStatus> {
+    await this.requireMembership(userId, tenantId);
+    const wa = await this.prisma.waSession.findFirst({ where: { tenantId } });
+    if (!wa) return { connected: false, status: 'sin_sesion', phone: null, qrCode: null };
+    const remote = await this.findRemote(wa.providerSessionName);
+    if (!remote) return { connected: false, status: 'sin_sesion', phone: null, qrCode: null };
+    await this.syncLocal(wa.id, remote);
+    return {
+      connected: remote.status === 'ready',
+      status: remote.status,
+      phone: remote.phone,
+      qrCode: null,
+    };
+  }
+
+  /** Crea/reutiliza la sesión del negocio y devuelve el QR para vincular el teléfono. */
+  async connect(userId: string, tenantId: string): Promise<WhatsappStatus> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+
+    let wa = await this.prisma.waSession.findFirst({ where: { tenantId } });
+    if (!wa) {
+      wa = await this.prisma.waSession.create({
+        data: {
+          tenantId,
+          provider: 'openwa',
+          providerSessionName: sessionName(tenant),
+          status: 'creating',
+        },
+      });
+    }
+
+    let remote = await this.findRemote(wa.providerSessionName);
+    if (!remote) {
+      const res = await this.openwa('/api/sessions', {
+        method: 'POST',
+        body: JSON.stringify({ name: wa.providerSessionName }),
+      });
+      if (!res.ok) throw new ServiceUnavailableException('No se pudo crear la sesión en OpenWA.');
+      remote = (await res.json()) as OpenwaSession;
+    }
+    if (remote.status !== 'ready' && remote.status !== 'qr_ready') {
+      await this.openwa(`/api/sessions/${remote.id}/start`, { method: 'POST' });
+      remote = (await this.getRemote(remote.id)) ?? remote;
+    }
+
+    let qrCode: string | null = null;
+    if (remote.status !== 'ready') {
+      const qrRes = await this.openwa(`/api/sessions/${remote.id}/qr`);
+      if (qrRes.ok) {
+        const data = (await qrRes.json()) as { qrCode?: string };
+        qrCode = data.qrCode ?? null;
+      }
+    }
+
+    await this.syncLocal(wa.id, remote);
+    return {
+      connected: remote.status === 'ready',
+      status: remote.status,
+      phone: remote.phone,
+      qrCode,
+    };
+  }
+
+  /** Detiene la sesión del negocio (mantiene la vinculación del teléfono). */
+  async close(userId: string, tenantId: string): Promise<{ ok: true }> {
+    await this.requireMembership(userId, tenantId, ['owner']);
+    const wa = await this.prisma.waSession.findFirst({ where: { tenantId } });
+    if (wa) {
+      const remote = await this.findRemote(wa.providerSessionName);
+      if (remote) {
+        const stop = await this.openwa(`/api/sessions/${remote.id}/stop`, { method: 'POST' });
+        if (!stop.ok) await this.openwa(`/api/sessions/${remote.id}/logout`, { method: 'POST' });
+      }
+      await this.prisma.waSession.update({ where: { id: wa.id }, data: { status: 'disconnected' } });
+    }
+    return { ok: true };
+  }
+
+  private async openwa(path: string, init?: RequestInit): Promise<Response> {
+    const config = getConfig();
+    if (!config.OPENWA_BASE_URL || !config.OPENWA_API_KEY) {
+      throw new ServiceUnavailableException('OpenWA no está configurado en el servidor.');
+    }
+    const base = config.OPENWA_BASE_URL.replace(/\/+$/, '');
+    try {
+      return await fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+          'x-api-key': config.OPENWA_API_KEY,
+          'Content-Type': 'application/json',
+          ...(init?.headers ?? {}),
+        },
+      });
+    } catch {
+      throw new ServiceUnavailableException('OpenWA no responde.');
+    }
+  }
+
+  private async listRemote(): Promise<OpenwaSession[]> {
+    const res = await this.openwa('/api/sessions');
+    if (!res.ok) throw new ServiceUnavailableException('OpenWA no responde.');
+    return (await res.json()) as OpenwaSession[];
+  }
+
+  private async findRemote(name: string): Promise<OpenwaSession | null> {
+    const sessions = await this.listRemote();
+    return sessions.find((s) => s.name === name) ?? null;
+  }
+
+  private async getRemote(id: string): Promise<OpenwaSession | null> {
+    const res = await this.openwa(`/api/sessions/${id}`);
+    if (!res.ok) return null;
+    return (await res.json()) as OpenwaSession;
+  }
+
+  private async syncLocal(waId: string, remote: OpenwaSession): Promise<void> {
+    await this.prisma.waSession.update({
+      where: { id: waId },
+      data: {
+        status: remote.status,
+        phoneE164: remote.phone,
+        lastError: remote.lastError,
+        lastSeenAt: new Date(),
+        connectedAt: remote.connectedAt ? new Date(remote.connectedAt) : null,
+      },
+    });
+  }
+
+  private async requireMembership(userId: string, tenantId: string, roles?: string[]) {
+    const membership = await this.prisma.membership.findFirst({
+      where: { userId, tenantId, status: 'active' },
+    });
+    if (!membership) throw new NotFoundException('Negocio no encontrado.');
+    if (roles && !roles.includes(membership.role)) {
+      throw new ForbiddenException('Tu rol no permite esta acción.');
+    }
+    return membership;
+  }
+}
+
+function sessionName(tenant: Tenant): string {
+  return `tenant-${tenant.slug}`;
+}
