@@ -465,7 +465,7 @@ button.button-ghost {
   bottom: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0.35rem;
   padding: 0.6rem max(1rem, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
@@ -1654,4 +1654,111 @@ button.button-ghost {
   max-width: 32ch;
   color: var(--text-muted);
   font-size: 0.8rem;
+}
+
+/* Facturación del negocio (T-307) */
+.panel-card-wide {
+  grid-column: 1 / -1;
+}
+
+.usage-list {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 0.8rem;
+}
+
+.usage-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 0.6rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.usage-head strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+.usage-fill-alta {
+  background: var(--danger);
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.plan-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(12, 18, 32, 0.35);
+  padding: 1rem 1.1rem;
+}
+
+.plan-card-active {
+  border-color: var(--accent);
+}
+
+.plan-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.plan-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.plan-price {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.plan-card .button {
+  margin-top: 0.2rem;
+}
+
+.plan-card .data-list li {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 620px) {
+  .panel-nav-link {
+    padding: 0.5rem 0.15rem;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-align: center;
+  }
 }

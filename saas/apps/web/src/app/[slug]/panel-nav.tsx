@@ -10,6 +10,7 @@ export default function PanelNav({ slug }: { slug: string }) {
     { href: `/${slug}/historial`, label: 'Historial' },
     { href: `/${slug}/agenda`, label: 'Agenda' },
     { href: `/${slug}/configuracion`, label: 'Configuración' },
+    { href: `/${slug}/facturacion`, label: 'Plan' },
   ];
 
   return (

@@ -11,6 +11,7 @@ import type { Plan } from '@prisma/client';
 import { hashToken } from '../auth/auth.service';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
+import { UsageService } from '../usage/usage.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
 import { MercadoPagoService } from '../billing/mercado-pago.service';
 import { resolveTenantAccess } from '../tenants/tenant-access';
@@ -77,8 +78,20 @@ export interface AuditResult {
   actions: string[];
 }
 
+export interface BillingPlan {
+  id: string;
+  code: string;
+  name: string;
+  priceClp: number;
+  maxOrdersMonth: number | null;
+  maxStaff: number;
+  maxWaSessions: number;
+  maxWaMessagesMonth: number | null;
+}
+
 export interface BillingResult {
   ok: true;
+  plan: BillingPlan;
   subscription?: {
     id: string;
     planCode: string;
@@ -90,6 +103,8 @@ export interface BillingResult {
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
   } | null;
+  usage: { period: string; ordersCreated: number; waMessagesSent: number };
+  plans: BillingPlan[];
 }
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -161,6 +176,7 @@ export class PlatformService {
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsappService,
     private readonly mercadoPago: MercadoPagoService,
+    private readonly usageService: UsageService,
   ) {}
 
   /** Métricas reales de la plataforma. */
@@ -680,26 +696,60 @@ export class PlatformService {
     return { ok: true, ended: true };
   }
 
-  /** Estado de facturación: plan, suscripción y próxima fecha de cobro. */
+  /** Estado de facturación: plan actual, uso del mes, suscripción y planes disponibles. */
   async getBilling(userId: string, tenantId: string): Promise<BillingResult> {
     await resolveTenantAccess(this.prisma, userId, tenantId, ['owner']);
-    const sub = await this.prisma.subscription.findFirst({ where: { tenantId } });
-    if (!sub) return { ok: true, subscription: null };
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { plan: true },
+    });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
 
-    const plan = await this.prisma.plan.findUnique({ where: { id: sub.planId } });
+    const [sub, plans] = await Promise.all([
+      this.prisma.subscription.findFirst({ where: { tenantId } }),
+      this.prisma.plan.findMany({ where: { active: true }, orderBy: { priceClp: 'asc' } }),
+    ]);
+
+    const period = this.usageService.periodFor(tenant.timezone);
+    const counter = await this.prisma.usageCounter.findUnique({
+      where: { tenantId_period: { tenantId, period } },
+    });
+
     return {
       ok: true,
-      subscription: {
-        id: sub.id,
-        planCode: plan?.code ?? '',
-        planName: plan?.name ?? '',
-        status: sub.status,
-        provider: sub.provider,
-        providerSubscriptionId: sub.providerSubscriptionId,
-        currentPeriodStart: sub.currentPeriodStart?.toISOString() ?? null,
-        currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
-        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      plan: this.planView(tenant.plan),
+      subscription: sub
+        ? {
+            id: sub.id,
+            planCode: plans.find((p) => p.id === sub.planId)?.code ?? '',
+            planName: plans.find((p) => p.id === sub.planId)?.name ?? '',
+            status: sub.status,
+            provider: sub.provider,
+            providerSubscriptionId: sub.providerSubscriptionId,
+            currentPeriodStart: sub.currentPeriodStart?.toISOString() ?? null,
+            currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          }
+        : null,
+      usage: {
+        period,
+        ordersCreated: counter?.ordersCreated ?? 0,
+        waMessagesSent: counter?.waMessagesSent ?? 0,
       },
+      plans: plans.map((p) => this.planView(p)),
+    };
+  }
+
+  private planView(p: Plan): BillingPlan {
+    return {
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      priceClp: p.priceClp,
+      maxOrdersMonth: p.maxOrdersMonth,
+      maxStaff: p.maxStaff,
+      maxWaSessions: p.maxWaSessions,
+      maxWaMessagesMonth: p.maxWaMessagesMonth,
     };
   }
 
@@ -708,7 +758,7 @@ export class PlatformService {
     userId: string,
     tenantId: string,
     planId: string,
-  ): Promise<{ ok: true; preferenceId: string; error?: string }> {
+  ): Promise<{ ok: true; preferenceId: string; initPoint?: string; error?: string }> {
     await resolveTenantAccess(this.prisma, userId, tenantId, ['owner'], true);
     const plan = await this.prisma.plan.findUnique({ where: { id: planId } });
     if (!plan) throw new NotFoundException('Plan no encontrado.');
@@ -766,7 +816,7 @@ export class PlatformService {
       });
     }
 
-    return { ok: true, preferenceId: result.preferenceId ?? '' };
+    return { ok: true, preferenceId: result.preferenceId ?? '', initPoint: result.initPoint };
   }
 
   /** Enlace al portal de cliente del proveedor. */

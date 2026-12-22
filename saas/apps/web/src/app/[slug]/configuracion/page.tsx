@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { apiGet, INTERNAL_API, PUBLIC_API } from '../../../lib/api';
 import type { DriveStatus, TenantPanelData } from '../../../lib/panel-types';
@@ -213,7 +214,10 @@ export default async function ConfiguracionPage({
         <section className="panel-card">
           <h2>Plan y facturación</h2>
           <span className="pill">{tenant.plan.name}</span>
-          <p>Gestión de planes y pagos disponible en la Fase 3.</p>
+          <p>Revisa tu plan, el uso del mes y gestiona tu suscripción.</p>
+          <Link className="button button-ghost" href={`/${slug}/facturacion`}>
+            Ver facturación
+          </Link>
         </section>
       </div>
     </>

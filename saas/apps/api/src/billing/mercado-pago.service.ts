@@ -4,6 +4,8 @@ import { createHmac, timingSafeEqual } from 'crypto';
 export interface MercadoPagoPreferenceResult {
   ok: boolean;
   preferenceId?: string;
+  /** URL de pago de la preferencia (solo en modo real). */
+  initPoint?: string;
   error?: string;
 }
 
@@ -63,8 +65,8 @@ export class MercadoPagoService {
         return { ok: false, error: err.message ?? 'Error creando la preferencia.' };
       }
 
-      const data = (await res.json()) as { id: string };
-      return { ok: true, preferenceId: data.id };
+      const data = (await res.json()) as { id: string; init_point?: string };
+      return { ok: true, preferenceId: data.id, initPoint: data.init_point };
     } catch (err) {
       this.logger.error(`Excepción de Mercado Pago: ${err instanceof Error ? err.message : err}`);
       return { ok: false, error: 'Error conectando con Mercado Pago.' };
