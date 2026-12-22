@@ -741,6 +741,124 @@ button.button-ghost {
   border: 0;
 }
 
+/* Calendario de la agenda */
+.calendar-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.calendar-title {
+  margin: 0;
+  font-size: 1.05rem;
+  text-transform: capitalize;
+}
+
+.calendar-nav,
+.calendar-today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.calendar-today {
+  margin-left: auto;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+}
+
+.calendar-dow {
+  padding: 0 0 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.calendar-cell {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-height: 4.2rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.calendar-cell-empty {
+  border-color: transparent;
+}
+
+.calendar-cell-active {
+  background: rgba(24, 33, 58, 0.7);
+}
+
+.calendar-cell-today {
+  border-color: var(--accent);
+}
+
+.calendar-cell-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.calendar-day {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-meta {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.calendar-count {
+  justify-self: start;
+  min-width: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.calendar-count-alta {
+  background: rgba(242, 184, 181, 0.25);
+  color: #f2b8b5;
+}
+
+.calendar-dots {
+  display: flex;
+  gap: 0.15rem;
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.dot-alta {
+  background: #f2b8b5;
+}
+
 @media (max-width: 860px) {
   .hero-grid {
     grid-template-columns: 1fr;
