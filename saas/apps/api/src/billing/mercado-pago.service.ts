@@ -71,9 +71,9 @@ export class MercadoPagoService {
     }
   }
 
-  /** Verifica la firma HMAC-SHA256 del webhook (en modo simulado siempre pasa). */
+  /** Verifica la firma HMAC-SHA256 del webhook (modo simulado solo fuera de producción). */
   verifyWebhookSignature(body: string, signature: string): boolean {
-    if (!this.isConfigured) return true;
+    if (!this.isConfigured) return process.env.NODE_ENV !== 'production';
     try {
       const expected = createHmac('sha256', this.webhookSecret).update(body).digest('hex');
       const expectedBuf = Buffer.from(expected, 'hex');
