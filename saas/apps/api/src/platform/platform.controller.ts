@@ -6,8 +6,10 @@ import {
   PlatformService,
   type AuditQuery,
   type AuditResult,
+  type PlanInput,
   type PlatformDetails,
   type PlatformMetrics,
+  type PlatformPlan,
   type PlatformTenant,
   type UpdateTenantInput,
 } from './platform.service';
@@ -35,10 +37,32 @@ export class PlatformController {
     return this.platform.tenants();
   }
 
-  /** Planes disponibles. */
+  /** Planes disponibles con la cantidad de negocios que los usan. */
   @Get('plans')
-  async plans(): Promise<Plan[]> {
+  async plans(): Promise<PlatformPlan[]> {
     return this.platform.plans();
+  }
+
+  /** Crea un plan. */
+  @Post('plans')
+  async createPlan(@Req() req: PlatformRequest, @Body() body: PlanInput): Promise<PlatformPlan> {
+    return this.platform.createPlan(req.platformRole, req.user.id, body ?? {});
+  }
+
+  /** Edita un plan. */
+  @Patch('plans/:planId')
+  async updatePlan(
+    @Req() req: PlatformRequest,
+    @Param('planId') planId: string,
+    @Body() body: PlanInput,
+  ): Promise<PlatformPlan> {
+    return this.platform.updatePlan(req.platformRole, req.user.id, planId, body ?? {});
+  }
+
+  /** Elimina un plan sin negocios ni suscripciones. */
+  @Delete('plans/:planId')
+  async deletePlan(@Req() req: PlatformRequest, @Param('planId') planId: string): Promise<{ ok: true }> {
+    return this.platform.deletePlan(req.platformRole, req.user.id, planId);
   }
 
   /** Registro de auditoría con filtros (negocio, acción, actor, fechas) y paginación. */

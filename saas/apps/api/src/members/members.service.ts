@@ -83,9 +83,16 @@ export class MembersService {
     }
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, include: { plan: true } });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
-    const active = await this.prisma.membership.count({ where: { tenantId, status: 'active' } });
-    if (active >= tenant.plan.maxStaff) {
-      throw new ConflictException(`Tu plan ${tenant.plan.name} permite hasta ${tenant.plan.maxStaff} miembros.`);
+    const [active, pending] = await Promise.all([
+      this.prisma.membership.count({ where: { tenantId, status: 'active' } }),
+      this.prisma.invitation.count({
+        where: { tenantId, acceptedAt: null, expiresAt: { gt: new Date() } },
+      }),
+    ]);
+    if (active + pending >= tenant.plan.maxStaff) {
+      throw new ConflictException(
+        `Tu plan ${tenant.plan.name} permite hasta ${tenant.plan.maxStaff} miembros. Mejora tu plan para agregar más integrantes.`,
+      );
     }
 
     const user = await this.prisma.user.findUnique({ where: { email: normalized } });
@@ -179,7 +186,9 @@ export class MembersService {
         where: { tenantId: invitation.tenantId, status: 'active' },
       });
       if (active >= invitation.tenant.plan.maxStaff) {
-        throw new ConflictException('El negocio alcanzó el límite de miembros de su plan.');
+        throw new ConflictException(
+          `Tu plan ${invitation.tenant.plan.name} permite hasta ${invitation.tenant.plan.maxStaff} miembros. Mejora tu plan para agregar más integrantes.`,
+        );
       }
       await this.prisma.membership.create({
         data: {

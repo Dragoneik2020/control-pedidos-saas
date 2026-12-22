@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GoogleService } from '../google/google.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { resolveTenantAccess } from '../tenants/tenant-access';
+import { UsageService } from '../usage/usage.service';
 
 export type OrderScope = 'active' | 'history' | 'all';
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
@@ -47,6 +48,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly google: GoogleService,
     private readonly notifications: NotificationsService,
+    private readonly usage: UsageService,
   ) {}
 
   /** Lista pedidos leyendo la hoja del negocio (requiere membresía activa). */
@@ -84,6 +86,7 @@ export class OrdersService {
   /** Crea un pedido en la hoja y avanza el contador de IDs. */
   async create(userId: string, tenantId: string, input: CreateOrderInput): Promise<OrderRecord> {
     await this.requireAccess(userId, tenantId, WRITE_ROLES, true);
+    await this.usage.assertOrderQuota(tenantId);
     const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
     const state = await client.readState(spreadsheetId, { tenantId });
     if (state.issues.some((i) => i.code === 'TENANT_MISMATCH')) {
@@ -107,6 +110,7 @@ export class OrdersService {
     };
     await client.appendOrder({ spreadsheetId, row, order, nextOrderSeq: seq + 1 });
     const created: OrderRecord = { ...order, location: 'pedidos', sheetRow: row };
+    await this.usage.recordOrder(tenantId);
     await this.notifications.enqueueForOrder(tenantId, created, 'nuevo');
     return created;
   }

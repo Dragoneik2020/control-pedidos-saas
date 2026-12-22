@@ -1,6 +1,7 @@
-import { apiGet, formatClp } from '../../lib/api';
+import { apiGet } from '../../lib/api';
 import AuditLog from './audit-log';
 import KpiGrid, { type KpiDetails, type KpiMetrics } from './kpi-grid';
+import PlanManager, { type PlanItem } from './plan-manager';
 import TenantCard, { type PlanOption } from './tenant-card';
 
 interface PlatformTenant {
@@ -14,16 +15,6 @@ interface PlatformTenant {
   driveConnected: boolean;
   waStatus: string | null;
   createdAt: string;
-}
-
-interface PlanItem {
-  id: string;
-  code: string;
-  name: string;
-  priceClp: number;
-  maxOrdersMonth: number | null;
-  maxStaff: number;
-  active: boolean;
 }
 
 export default async function AdminPage() {
@@ -47,7 +38,8 @@ export default async function AdminPage() {
   const metrics = metricsRes.data;
   const tenants = tenantsRes.data ?? [];
   const plans = plansRes.data ?? [];
-  const canImpersonate = meRes.data?.platformRole === 'admin';
+  const isPlatformAdmin = meRes.data?.platformRole === 'admin';
+  const canImpersonate = isPlatformAdmin;
   const details: KpiDetails = detailsRes.data ?? {
     tenants: [],
     users: [],
@@ -96,30 +88,7 @@ export default async function AdminPage() {
 
       <section id="planes">
         <h2 className="admin-section-title">Planes</h2>
-        <div className="admin-list">
-          {plans.map((plan) => (
-            <article key={plan.id} className="admin-row admin-row-plan">
-              <div className="admin-cell admin-cell-main">
-                <strong>{plan.name}</strong>
-                <span className="team-email">{plan.code}</span>
-              </div>
-              <div className="admin-cell">
-                <strong>{formatClp(plan.priceClp)}</strong>/mes
-              </div>
-              <div className="admin-cell">
-                <span className="admin-meta">
-                  {plan.maxOrdersMonth === null ? 'Pedidos ilimitados' : `${plan.maxOrdersMonth} pedidos/mes`} ·{' '}
-                  {plan.maxStaff} usuarios
-                </span>
-              </div>
-              <div className="admin-cell">
-                <span className={plan.active ? 'pill pill-ok' : 'pill'}>
-                  {plan.active ? 'Activo' : 'Inactivo'}
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
+        <PlanManager plans={plans} canManage={isPlatformAdmin} />
       </section>
 
       <section id="auditoria">

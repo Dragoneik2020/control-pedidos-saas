@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -73,7 +74,23 @@ export interface AuditResult {
   actions: string[];
 }
 
+export interface PlanInput {
+  code?: unknown;
+  name?: unknown;
+  priceClp?: unknown;
+  maxOrdersMonth?: unknown;
+  maxStaff?: unknown;
+  maxWaSessions?: unknown;
+  maxWaMessagesMonth?: unknown;
+  active?: unknown;
+}
+
+export interface PlatformPlan extends Plan {
+  tenantsCount: number;
+}
+
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PLAN_CODE_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface PlatformDetails {
@@ -418,9 +435,219 @@ export class PlatformService {
     };
   }
 
-  /** Planes de la plataforma. */
-  async plans(): Promise<Plan[]> {
-    return this.prisma.plan.findMany({ orderBy: { priceClp: 'asc' } });
+  /** Planes de la plataforma con la cantidad de negocios que los usan. */
+  async plans(): Promise<PlatformPlan[]> {
+    const rows = await this.prisma.plan.findMany({
+      orderBy: { priceClp: 'asc' },
+      include: { _count: { select: { tenants: true } } },
+    });
+    return rows.map(({ _count, ...plan }) => ({ ...plan, tenantsCount: _count.tenants }));
+  }
+
+  /** Crea un plan (solo admin de plataforma). */
+  async createPlan(actorRole: string, actorUserId: string, input: PlanInput): Promise<PlatformPlan> {
+    this.requirePlatformAdmin(actorRole, 'crear planes');
+    const data = this.parsePlanInput(input ?? {}, false);
+    const code = data.code as string;
+    const existing = await this.prisma.plan.findUnique({ where: { code } });
+    if (existing) throw new ConflictException('Ya existe un plan con ese código.');
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const plan = await tx.plan.create({
+        data: {
+          code,
+          name: data.name as string,
+          priceClp: (data.priceClp as number | undefined) ?? 0,
+          maxOrdersMonth: (data.maxOrdersMonth as number | null | undefined) ?? null,
+          maxStaff: (data.maxStaff as number | undefined) ?? 1,
+          maxWaSessions: (data.maxWaSessions as number | undefined) ?? 1,
+          maxWaMessagesMonth: (data.maxWaMessagesMonth as number | null | undefined) ?? null,
+          active: (data.active as boolean | undefined) ?? true,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'plan.created',
+          entityType: 'plan',
+          entityId: plan.id,
+          metadata: {
+            code: plan.code,
+            name: plan.name,
+            priceClp: plan.priceClp,
+            maxOrdersMonth: plan.maxOrdersMonth,
+            maxStaff: plan.maxStaff,
+            maxWaSessions: plan.maxWaSessions,
+            maxWaMessagesMonth: plan.maxWaMessagesMonth,
+          },
+        },
+      });
+      return plan;
+    });
+    return { ...created, tenantsCount: 0 };
+  }
+
+  /** Edita un plan existente (solo admin de plataforma). */
+  async updatePlan(
+    actorRole: string,
+    actorUserId: string,
+    planId: string,
+    input: PlanInput,
+  ): Promise<PlatformPlan> {
+    this.requirePlatformAdmin(actorRole, 'editar planes');
+    if (!UUID_RE.test(planId)) throw new NotFoundException('Plan no encontrado.');
+    const current = await this.prisma.plan.findUnique({ where: { id: planId } });
+    if (!current) throw new NotFoundException('Plan no encontrado.');
+
+    const data = this.parsePlanInput(input ?? {}, true);
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('Envía al menos un campo para actualizar.');
+    }
+    if (typeof data.code === 'string' && data.code !== current.code) {
+      const taken = await this.prisma.plan.findUnique({ where: { code: data.code } });
+      if (taken) throw new ConflictException('Ya existe un plan con ese código.');
+    }
+
+    const changes: Record<
+      string,
+      { from: string | number | boolean | null; to: string | number | boolean | null }
+    > = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== undefined) {
+        const from = current[key as keyof Plan] as string | number | boolean | null;
+        changes[key] = { from, to: value as string | number | boolean | null };
+      }
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const plan = await tx.plan.update({
+        where: { id: planId },
+        data,
+        include: { _count: { select: { tenants: true } } },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'plan.updated',
+          entityType: 'plan',
+          entityId: planId,
+          metadata: { code: plan.code, changes },
+        },
+      });
+      return plan;
+    });
+    const { _count, ...plan } = updated;
+    return { ...plan, tenantsCount: _count.tenants };
+  }
+
+  /** Elimina un plan que no tenga negocios ni suscripciones asociadas. */
+  async deletePlan(actorRole: string, actorUserId: string, planId: string): Promise<{ ok: true }> {
+    this.requirePlatformAdmin(actorRole, 'eliminar planes');
+    if (!UUID_RE.test(planId)) throw new NotFoundException('Plan no encontrado.');
+    const plan = await this.prisma.plan.findUnique({
+      where: { id: planId },
+      include: { _count: { select: { tenants: true, subscriptions: true } } },
+    });
+    if (!plan) throw new NotFoundException('Plan no encontrado.');
+    const used = plan._count.tenants + plan._count.subscriptions;
+    if (used > 0) {
+      throw new ConflictException(
+        `No se puede eliminar el plan "${plan.name}" porque está en uso por ${plan._count.tenants} negocio(s). Desactívalo en su lugar.`,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.plan.delete({ where: { id: planId } });
+      await tx.auditLog.create({
+        data: {
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'plan.deleted',
+          entityType: 'plan',
+          entityId: planId,
+          metadata: { code: plan.code, name: plan.name },
+        },
+      });
+    });
+    return { ok: true };
+  }
+
+  private requirePlatformAdmin(actorRole: string, action: string): void {
+    if (actorRole !== 'admin') {
+      throw new ForbiddenException(`Solo un administrador de plataforma puede ${action}.`);
+    }
+  }
+
+  /** Valida y normaliza los campos de un plan. */
+  private parsePlanInput(input: PlanInput, partial: boolean): Record<string, unknown> {
+    const data: Record<string, unknown> = {};
+
+    if (input.code !== undefined) {
+      if (typeof input.code !== 'string') throw new BadRequestException('Código de plan inválido.');
+      const code = input.code.trim().toLowerCase();
+      if (code.length < 2 || code.length > 30 || !PLAN_CODE_RE.test(code)) {
+        throw new BadRequestException('El código del plan debe tener 2 a 30 caracteres (minúsculas, números y guiones).');
+      }
+      data.code = code;
+    } else if (!partial) {
+      throw new BadRequestException('El código del plan es obligatorio.');
+    }
+
+    if (input.name !== undefined) {
+      if (typeof input.name !== 'string') throw new BadRequestException('Nombre de plan inválido.');
+      const name = input.name.trim();
+      if (name.length < 2 || name.length > 60) {
+        throw new BadRequestException('El nombre del plan debe tener entre 2 y 60 caracteres.');
+      }
+      data.name = name;
+    } else if (!partial) {
+      throw new BadRequestException('El nombre del plan es obligatorio.');
+    }
+
+    if (input.priceClp !== undefined) {
+      const n = parseInteger(input.priceClp);
+      if (n === null || n < 0 || n > 100_000_000) {
+        throw new BadRequestException('El precio mensual debe ser un entero entre 0 y 100.000.000 CLP.');
+      }
+      data.priceClp = n;
+    }
+
+    if (input.maxOrdersMonth !== undefined) {
+      data.maxOrdersMonth = parseNullableLimit(input.maxOrdersMonth, 'pedidos por mes', 10_000_000);
+    }
+
+    if (input.maxStaff !== undefined) {
+      const n = parseInteger(input.maxStaff);
+      if (n === null || n < 1 || n > 1000) {
+        throw new BadRequestException('El máximo de miembros debe ser un entero entre 1 y 1000.');
+      }
+      data.maxStaff = n;
+    } else if (!partial) {
+      throw new BadRequestException('El máximo de miembros es obligatorio.');
+    }
+
+    if (input.maxWaSessions !== undefined) {
+      const n = parseInteger(input.maxWaSessions);
+      if (n === null || n < 1 || n > 100) {
+        throw new BadRequestException('El máximo de sesiones de WhatsApp debe ser un entero entre 1 y 100.');
+      }
+      data.maxWaSessions = n;
+    } else if (!partial) {
+      throw new BadRequestException('El máximo de sesiones de WhatsApp es obligatorio.');
+    }
+
+    if (input.maxWaMessagesMonth !== undefined) {
+      data.maxWaMessagesMonth = parseNullableLimit(input.maxWaMessagesMonth, 'mensajes de WhatsApp por mes', 10_000_000);
+    }
+
+    if (input.active !== undefined) {
+      if (typeof input.active !== 'boolean') throw new BadRequestException('El campo "activo" debe ser booleano.');
+      data.active = input.active;
+    }
+
+    return data;
   }
 
   /** Registro de auditoría con filtros y paginación (solo lectura). */
@@ -659,4 +886,24 @@ export class PlatformService {
 
     return { ok: true, ended: true };
   }
+}
+
+function parseInteger(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isInteger(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value);
+    return Number.isInteger(n) ? n : null;
+  }
+  return null;
+}
+
+function parseNullableLimit(value: unknown, label: string, max: number): number | null {
+  if (value === null || value === '') return null;
+  const n = parseInteger(value);
+  if (n === null || n < 1 || n > max) {
+    throw new BadRequestException(
+      `El límite de ${label} debe ser un entero entre 1 y ${max}, o quedar vacío para ilimitado.`,
+    );
+  }
+  return n;
 }

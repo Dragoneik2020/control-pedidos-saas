@@ -45,6 +45,9 @@ const ACTION_LABEL: Record<string, string> = {
   'tenant.created': 'Negocio creado',
   'tenant.impersonation_started': 'Impersonación iniciada',
   'tenant.impersonation_ended': 'Impersonación finalizada',
+  'plan.created': 'Plan creado',
+  'plan.updated': 'Plan editado',
+  'plan.deleted': 'Plan eliminado',
 };
 
 function formatWhen(iso: string): string {

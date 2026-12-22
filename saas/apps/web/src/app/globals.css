@@ -1299,7 +1299,7 @@ button.button-ghost {
 }
 
 .admin-row-plan {
-  grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 2fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 2.1fr) auto auto;
 }
 
 .admin-cell {
@@ -1387,6 +1387,46 @@ button.button-ghost {
 
 .admin-row-error {
   margin-top: 0.4rem;
+}
+
+/* CRUD de planes en el panel SaaS */
+.plan-manager {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.plan-manager-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.plan-manager-head .button {
+  margin-top: 0;
+}
+
+.plan-form {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.plan-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  justify-items: stretch;
+}
+
+@media (max-width: 1080px) {
+  .plan-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .plan-form {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Banner de impersonación */

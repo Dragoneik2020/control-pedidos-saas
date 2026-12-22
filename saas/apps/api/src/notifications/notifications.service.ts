@@ -4,6 +4,7 @@ import type { OrderRecord } from '@pedidos/google-drive';
 import { DEFAULT_WA_TEMPLATES, renderTemplate, type WaEvent } from '@pedidos/shared';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
+import { UsageService } from '../usage/usage.service';
 
 const POLL_MS = 15_000;
 const BATCH = 5;
@@ -24,7 +25,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usage: UsageService,
+  ) {}
 
   onModuleInit(): void {
     this.timer = setInterval(() => void this.processOutbox(), POLL_MS);
@@ -115,6 +119,18 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       await this.fail(row, 'WhatsApp no está conectado');
       return;
     }
+    const quota = await this.usage.checkWaMessageQuota(row.tenantId);
+    if (!quota.allowed) {
+      await this.prisma.waOutbox.update({
+        where: { id: row.id },
+        data: {
+          status: 'dead',
+          attempts: { increment: 1 },
+          lastError: (quota.reason ?? 'Límite mensual de mensajes alcanzado. Mejora tu plan.').slice(0, 500),
+        },
+      });
+      return;
+    }
     const chatId = config.OPENWA_CHAT_ID_FORMAT.replace('{phone}', row.toPhoneE164.replace(/\D/g, ''));
     const base = config.OPENWA_BASE_URL.replace(/\/+$/, '');
     try {
@@ -137,6 +153,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           attempts: { increment: 1 },
         },
       });
+      await this.usage.recordWaMessage(row.tenantId);
     } catch (err) {
       await this.fail(row, err instanceof Error ? err.message : 'Error de red');
     }

@@ -58,11 +58,20 @@ export class WhatsappService {
   /** Crea/reutiliza la sesión del negocio y devuelve el QR para vincular el teléfono. */
   async connect(userId: string, tenantId: string): Promise<WhatsappStatus> {
     await this.requireMembership(userId, tenantId, ['owner', 'admin'], true);
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { plan: true },
+    });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
 
     let wa = await this.prisma.waSession.findFirst({ where: { tenantId } });
     if (!wa) {
+      const existingSessions = await this.prisma.waSession.count({ where: { tenantId } });
+      if (existingSessions >= tenant.plan.maxWaSessions) {
+        throw new ForbiddenException(
+          `Tu plan ${tenant.plan.name} permite hasta ${tenant.plan.maxWaSessions} sesión(es) de WhatsApp. Mejora tu plan para conectar más.`,
+        );
+      }
       wa = await this.prisma.waSession.create({
         data: {
           tenantId,
