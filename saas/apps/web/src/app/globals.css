@@ -1018,6 +1018,23 @@ button.button-ghost {
   font-size: 0.85rem;
 }
 
+/* Aviso de invitación en la landing */
+.invite-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.invite-banner .button {
+  margin-top: 0;
+}
+
+.team-invitations li {
+  opacity: 0.9;
+}
+
 @media (max-width: 860px) {
   .hero-grid {
     grid-template-columns: 1fr;

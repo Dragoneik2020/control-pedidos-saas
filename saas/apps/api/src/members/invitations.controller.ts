@@ -14,15 +14,18 @@ export class InvitationsController {
     return this.members.getInvitation(token);
   }
 
-  /** Acepta la invitación con la cuenta autenticada. */
+  /** Acepta la invitación con la cuenta autenticada (por token o id). */
   @Post('accept')
   @UseGuards(AuthGuard)
   async accept(
     @CurrentUser() user: User,
-    @Body() body: { token?: unknown },
+    @Body() body: { token?: unknown; invitationId?: unknown },
   ): Promise<{ tenantSlug: string }> {
-    const token = typeof body.token === 'string' ? body.token : '';
-    if (!token) throw new BadRequestException('Falta el token de la invitación.');
-    return this.members.accept(user, token);
+    const token = typeof body.token === 'string' ? body.token : undefined;
+    const invitationId = typeof body.invitationId === 'string' ? body.invitationId : undefined;
+    if (!token && !invitationId) {
+      throw new BadRequestException('Falta el token o id de la invitación.');
+    }
+    return this.members.accept(user, { token, invitationId });
   }
 }

@@ -12,6 +12,13 @@ export interface MemberItem {
   createdAt: string;
 }
 
+export interface PendingInvitation {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+}
+
 const ROLE_LABEL: Record<string, string> = {
   owner: 'Dueño',
   admin: 'Administrador',
@@ -21,12 +28,20 @@ const ROLE_LABEL: Record<string, string> = {
 interface TeamCardProps {
   tenantId: string;
   members: MemberItem[];
+  invitations: PendingInvitation[];
   canManage: boolean;
   isOwner: boolean;
   currentUserId: string;
 }
 
-export default function TeamCard({ tenantId, members, canManage, isOwner, currentUserId }: TeamCardProps) {
+export default function TeamCard({
+  tenantId,
+  members,
+  invitations,
+  canManage,
+  isOwner,
+  currentUserId,
+}: TeamCardProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +139,34 @@ export default function TeamCard({ tenantId, members, canManage, isOwner, curren
           </li>
         ))}
       </ul>
+
+      {invitations.length > 0 ? (
+        <ul className="team-list team-invitations">
+          {invitations.map((invitation) => (
+            <li key={invitation.id}>
+              <div className="team-member">
+                <strong>{invitation.email}</strong>
+                <span className="team-email">
+                  Invitación pendiente · {ROLE_LABEL[invitation.role] ?? invitation.role}
+                </span>
+              </div>
+              {canManage ? (
+                <button
+                  className="button button-ghost team-remove"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!window.confirm(`¿Revocar la invitación a ${invitation.email}?`)) return;
+                    void call(`/invitations/${invitation.id}`, { method: 'DELETE' });
+                  }}
+                >
+                  Revocar
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {canManage ? (
         <form className="team-invite" onSubmit={invite}>

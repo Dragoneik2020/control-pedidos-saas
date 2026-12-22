@@ -33,6 +33,14 @@ export interface InvitationView {
   accepted: boolean;
 }
 
+export interface PendingInvitationView {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: Date;
+  createdAt: Date;
+}
+
 const ASSIGNABLE_ROLES = ['admin', 'operator'];
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -136,10 +144,19 @@ export class MembersService {
     };
   }
 
-  /** Acepta una invitación con la cuenta que coincida con el correo. */
-  async accept(user: User, token: string): Promise<{ tenantSlug: string }> {
+  /** Acepta una invitación (por token o por id) con la cuenta que coincida con el correo. */
+  async accept(
+    user: User,
+    input: { token?: string; invitationId?: string },
+  ): Promise<{ tenantSlug: string }> {
+    const where = input.token
+      ? { tokenHash: hashToken(input.token) }
+      : input.invitationId
+        ? { id: input.invitationId }
+        : null;
+    if (!where) throw new BadRequestException('Falta el token o id de la invitación.');
     const invitation = await this.prisma.invitation.findUnique({
-      where: { tokenHash: hashToken(token) },
+      where,
       include: { tenant: { include: { plan: true } } },
     });
     if (!invitation) throw new NotFoundException('Invitación no encontrada.');
@@ -176,6 +193,29 @@ export class MembersService {
       data: { acceptedAt: new Date() },
     });
     return { tenantSlug: invitation.tenant.slug };
+  }
+
+  /** Invitaciones pendientes del negocio (dueño/administrador). */
+  async listInvitations(userId: string, tenantId: string): Promise<PendingInvitationView[]> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    const rows = await this.prisma.invitation.findMany({
+      where: { tenantId, acceptedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((i) => ({
+      id: i.id,
+      email: i.email,
+      role: i.role,
+      expiresAt: i.expiresAt,
+      createdAt: i.createdAt,
+    }));
+  }
+
+  /** Revoca una invitación pendiente. */
+  async revokeInvitation(userId: string, tenantId: string, invitationId: string): Promise<{ ok: true }> {
+    await this.requireMembership(userId, tenantId, ['owner', 'admin']);
+    await this.prisma.invitation.deleteMany({ where: { id: invitationId, tenantId } });
+    return { ok: true };
   }
 
   /** Cambia el rol de un miembro (solo dueño). */

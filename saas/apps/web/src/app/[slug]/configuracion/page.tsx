@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { apiGet, INTERNAL_API, PUBLIC_API } from '../../../lib/api';
 import type { DriveStatus, TenantPanelData } from '../../../lib/panel-types';
-import TeamCard, { type MemberItem } from './team-card';
+import TeamCard, { type MemberItem, type PendingInvitation } from './team-card';
 import WhatsappCard from './whatsapp-card';
 import WhatsappTemplatesCard, { type TemplateItem } from './whatsapp-templates-card';
 
@@ -45,11 +45,13 @@ export default async function ConfiguracionPage({
   const drive = statusRes.data;
   const notice = driveParam ? DRIVE_NOTICE[driveParam] : undefined;
 
-  const [meRes, membersRes, templatesRes] = await Promise.all([
+  const [meRes, membersRes, templatesRes, invitationsRes] = await Promise.all([
     apiGet<MeResponse>('/api/v1/auth/me'),
     apiGet<MemberItem[]>(`/api/v1/tenants/${tenant.id}/members`),
     apiGet<TemplateItem[]>(`/api/v1/tenants/${tenant.id}/whatsapp/templates`),
+    apiGet<PendingInvitation[]>(`/api/v1/tenants/${tenant.id}/members/invitations`),
   ]);
+  const invitations = invitationsRes.data ?? [];
   const members = membersRes.data ?? [];
   const canManage = role === 'owner' || role === 'admin';
   const isOwner = role === 'owner';
@@ -190,6 +192,7 @@ export default async function ConfiguracionPage({
           <TeamCard
             tenantId={tenant.id}
             members={members}
+            invitations={invitations}
             canManage={canManage}
             isOwner={isOwner}
             currentUserId={currentUserId}

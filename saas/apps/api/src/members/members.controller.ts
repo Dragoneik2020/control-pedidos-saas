@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@n
 import type { User } from '@prisma/client';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { MembersService, type InviteResult, type MemberView } from './members.service';
+import { MembersService, type InviteResult, type MemberView, type PendingInvitationView } from './members.service';
 
 @Controller('tenants/:tenantId/members')
 @UseGuards(AuthGuard)
@@ -25,6 +25,25 @@ export class MembersController {
     const email = typeof body.email === 'string' ? body.email : '';
     const role = typeof body.role === 'string' ? body.role : '';
     return this.members.invite(user.id, tenantId, email, role);
+  }
+
+  /** Invitaciones pendientes del negocio. */
+  @Get('invitations')
+  async invitations(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+  ): Promise<PendingInvitationView[]> {
+    return this.members.listInvitations(user.id, tenantId);
+  }
+
+  /** Revoca una invitación pendiente. */
+  @Delete('invitations/:invitationId')
+  async revokeInvitation(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+    @Param('invitationId') invitationId: string,
+  ): Promise<{ ok: true }> {
+    return this.members.revokeInvitation(user.id, tenantId, invitationId);
   }
 
   /** Cambia el rol de un miembro. */

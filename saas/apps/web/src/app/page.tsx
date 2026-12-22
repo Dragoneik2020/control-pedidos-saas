@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 
 const INTERNAL_API = (process.env.API_INTERNAL_URL ?? process.env.API_URL ?? 'http://localhost:3001').replace(
   /\/+$/,
@@ -19,10 +20,25 @@ interface Membership {
   role: string;
 }
 
+interface PendingInvitation {
+  id: string;
+  tenantName: string;
+  tenantSlug: string;
+  role: string;
+  expiresAt: string;
+}
+
 interface MeResponse {
   user: SessionUser;
   memberships: Membership[];
+  pendingInvitations: PendingInvitation[];
 }
+
+const ROLE_LABEL: Record<string, string> = {
+  owner: 'Dueño',
+  admin: 'Administrador',
+  operator: 'Operador',
+};
 
 interface DriveStatus {
   connected: boolean;
@@ -64,13 +80,27 @@ async function getDriveStatus(tenantId: string): Promise<DriveStatus | null> {
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ drive?: string }>;
+  searchParams: Promise<{ drive?: string; invitacion?: string }>;
 }) {
-  const { drive } = await searchParams;
+  const { drive, invitacion } = await searchParams;
   const session = await getSession();
   const user = session?.user ?? null;
   const membership = session?.memberships[0] ?? null;
+  const pendingInvitations = session?.pendingInvitations ?? [];
   const driveStatus = membership ? await getDriveStatus(membership.tenantId) : null;
+
+  async function acceptInvitation(invitationId: string): Promise<void> {
+    'use server';
+    const cookie = (await cookies()).toString();
+    const res = await fetch(`${INTERNAL_API}/api/v1/invitations/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ invitationId }),
+    });
+    if (!res.ok) redirect('/?invitacion=error');
+    const data = (await res.json()) as { tenantSlug?: string };
+    redirect(data.tenantSlug ? `/${data.tenantSlug}` : '/');
+  }
 
   return (
     <div className="shell">
@@ -101,6 +131,24 @@ export default async function HomePage({
                 Cuenta de Google desconectada.
               </p>
             ) : null}
+            {invitacion === 'error' ? (
+              <p className="notice notice-error" role="status">
+                No se pudo aceptar la invitación. Intenta de nuevo.
+              </p>
+            ) : null}
+            {pendingInvitations.map((inv) => (
+              <div key={inv.id} className="notice notice-ok invite-banner">
+                <span>
+                  Te invitaron a <strong>{inv.tenantName}</strong> como{' '}
+                  {ROLE_LABEL[inv.role] ?? inv.role}.
+                </span>
+                <form action={acceptInvitation.bind(null, inv.id)}>
+                  <button className="button button-primary" type="submit">
+                    Aceptar invitación
+                  </button>
+                </form>
+              </div>
+            ))}
             <div className="actions">
               {user ? (
                 <>

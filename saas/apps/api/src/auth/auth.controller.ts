@@ -17,10 +17,19 @@ interface MeMembership {
   status: string;
 }
 
+interface MeMemberInvitation {
+  id: string;
+  tenantName: string;
+  tenantSlug: string;
+  role: string;
+  expiresAt: Date;
+}
+
 interface MeResponse {
   user: { id: string; email: string; name: string | null; avatarUrl: string | null };
   platformRole: string | null;
   memberships: MeMembership[];
+  pendingInvitations: MeMemberInvitation[];
 }
 
 @Controller('auth')
@@ -88,13 +97,18 @@ export class AuthController {
     const token = readSessionToken(req);
     const user = token ? await this.auth.findSessionUser(token) : null;
     if (!user) throw new UnauthorizedException('Sesión inválida o expirada.');
-    const [memberships, platformUser] = await Promise.all([
+    const [memberships, platformUser, pending] = await Promise.all([
       this.prisma.membership.findMany({
         where: { userId: user.id, status: 'active' },
         include: { tenant: true },
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.platformUser.findUnique({ where: { userId: user.id } }),
+      this.prisma.invitation.findMany({
+        where: { email: user.email.toLowerCase(), acceptedAt: null, expiresAt: { gt: new Date() } },
+        include: { tenant: true },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
     return {
       user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl },
@@ -105,6 +119,13 @@ export class AuthController {
         tenantName: m.tenant.name,
         role: m.role,
         status: m.status,
+      })),
+      pendingInvitations: pending.map((i) => ({
+        id: i.id,
+        tenantName: i.tenant.name,
+        tenantSlug: i.tenant.slug,
+        role: i.role,
+        expiresAt: i.expiresAt,
       })),
     };
   }
