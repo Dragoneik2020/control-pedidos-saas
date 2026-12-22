@@ -30,6 +30,7 @@ interface PendingInvitation {
 
 interface MeResponse {
   user: SessionUser;
+  platformRole: string | null;
   memberships: Membership[];
   pendingInvitations: PendingInvitation[];
 }
@@ -85,6 +86,8 @@ export default async function HomePage({
   const { drive, invitacion } = await searchParams;
   const session = await getSession();
   const user = session?.user ?? null;
+  const platformRole = session?.platformRole ?? null;
+  const isPlatformAdmin = platformRole === 'admin' || platformRole === 'support';
   const membership = session?.memberships[0] ?? null;
   const pendingInvitations = session?.pendingInvitations ?? [];
   const driveStatus = membership ? await getDriveStatus(membership.tenantId) : null;
@@ -111,10 +114,17 @@ export default async function HomePage({
           </span>
           Control de Pedidos
         </span>
-        <span className="pill">
-          <span className="pill-dot" aria-hidden="true" />
-          {user ? (user.name ?? user.email) : 'Despliegue inicial'}
-        </span>
+        <div className="topbar-actions">
+          {isPlatformAdmin ? (
+            <Link className="button button-ghost" href="/admin">
+              Panel SaaS
+            </Link>
+          ) : null}
+          <span className="pill">
+            <span className="pill-dot" aria-hidden="true" />
+            {user ? (user.name ?? user.email) : 'Despliegue inicial'}
+          </span>
+        </div>
       </header>
 
       <main className="wrap hero">

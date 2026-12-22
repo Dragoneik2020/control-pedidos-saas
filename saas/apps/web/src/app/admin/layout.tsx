@@ -14,22 +14,38 @@ const SECTIONS = [
 interface MeResponse {
   user: { name: string | null; email: string };
   platformRole: string | null;
+  memberships?: Array<{ tenantSlug: string }>;
 }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await apiGet<MeResponse>('/api/v1/auth/me');
   const platformRole = me.data?.platformRole ?? null;
   const allowed = platformRole === 'admin' || platformRole === 'support';
+  const membership = me.data?.memberships?.[0] ?? null;
 
   return (
     <div className="shell">
-      <header className="wrap topbar">
+      <header className="wrap topbar admin-topbar">
         <Link className="brand" href="/" style={{ textDecoration: 'none' }}>
           <span className="brand-mark" aria-hidden="true">
             P
           </span>
           Control de Pedidos
         </Link>
+        {allowed ? (
+          <nav className="admin-nav" aria-label="Secciones del panel SaaS">
+            {SECTIONS.map((section) => (
+              <a key={section.href} href={section.href} className="admin-nav-link">
+                {section.label}
+              </a>
+            ))}
+            {membership ? (
+              <Link href={`/${membership.tenantSlug}`} className="admin-nav-link">
+                Mi negocio
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
         <div className="topbar-actions">
           <span className="pill">
             Panel SaaS{allowed ? ` · ${platformRole === 'admin' ? 'Admin' : 'Soporte'}` : ''}
@@ -45,16 +61,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </header>
 
       {allowed ? (
-        <>
-          <nav className="wrap admin-nav" aria-label="Secciones del panel SaaS">
-            {SECTIONS.map((section) => (
-              <a key={section.href} href={section.href} className="admin-nav-link">
-                {section.label}
-              </a>
-            ))}
-          </nav>
-          <main className="wrap panel-main">{children}</main>
-        </>
+        <main className="wrap panel-main admin-main">{children}</main>
       ) : (
         <main className="wrap panel-main">
           <section className="panel-card panel-wide">

@@ -7,6 +7,10 @@ import PanelNav from './panel-nav';
 
 export const metadata: Metadata = { title: 'Panel del negocio' };
 
+interface MeResponse {
+  platformRole: string | null;
+}
+
 export default async function TenantLayout({
   children,
   params,
@@ -15,9 +19,14 @@ export default async function TenantLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const res = await apiGet<TenantPanelData>(`/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`);
+  const [res, me] = await Promise.all([
+    apiGet<TenantPanelData>(`/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`),
+    apiGet<MeResponse>('/api/v1/auth/me'),
+  ]);
   if (!res.ok || !res.data) notFound();
   const { tenant } = res.data;
+  const platformRole = me.data?.platformRole ?? null;
+  const isPlatformAdmin = platformRole === 'admin' || platformRole === 'support';
 
   return (
     <div className="shell">
@@ -29,6 +38,11 @@ export default async function TenantLayout({
           Control de Pedidos
         </Link>
         <div className="topbar-actions">
+          {isPlatformAdmin ? (
+            <Link className="button button-ghost" href="/admin">
+              Panel SaaS
+            </Link>
+          ) : null}
           <span className="pill">
             <span className="pill-dot" aria-hidden="true" />
             {tenant.name}

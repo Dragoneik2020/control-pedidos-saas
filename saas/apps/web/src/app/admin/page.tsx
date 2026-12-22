@@ -1,17 +1,6 @@
 import { apiGet, formatClp } from '../../lib/api';
+import KpiGrid, { type KpiDetails, type KpiMetrics } from './kpi-grid';
 import TenantStatusButton from './tenant-status-button';
-
-interface Metrics {
-  tenants: { total: number; byStatus: Record<string, number> };
-  users: number;
-  memberships: number;
-  pendingInvitations: number;
-  whatsappConnected: number;
-  driveConnected: number;
-  sheets: number;
-  ordersIndexed: number;
-  monthlyRevenueClp: number;
-}
 
 interface PlatformTenant {
   id: string;
@@ -44,10 +33,11 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default async function AdminPage() {
-  const [metricsRes, tenantsRes, plansRes] = await Promise.all([
-    apiGet<Metrics>('/api/v1/platform/metrics'),
+  const [metricsRes, tenantsRes, plansRes, detailsRes] = await Promise.all([
+    apiGet<KpiMetrics>('/api/v1/platform/metrics'),
     apiGet<PlatformTenant[]>('/api/v1/platform/tenants'),
     apiGet<PlanItem[]>('/api/v1/platform/plans'),
+    apiGet<KpiDetails>('/api/v1/platform/details'),
   ]);
 
   if (!metricsRes.ok || !metricsRes.data) {
@@ -62,54 +52,23 @@ export default async function AdminPage() {
   const metrics = metricsRes.data;
   const tenants = tenantsRes.data ?? [];
   const plans = plansRes.data ?? [];
-  const status = metrics.tenants.byStatus;
+  const details: KpiDetails = detailsRes.data ?? {
+    tenants: [],
+    users: [],
+    memberships: [],
+    invitations: [],
+    drive: [],
+    whatsapp: [],
+    sheets: [],
+    subscriptions: [],
+  };
 
   return (
     <>
       <section id="resumen">
         <h2 className="admin-section-title">Resumen</h2>
-        <div className="kpi-grid">
-          <div className="kpi">
-            <span className="kpi-value">{metrics.tenants.total}</span>
-            <span className="kpi-label">Negocios</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{status.trial ?? 0}</span>
-            <span className="kpi-label">En prueba</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{status.suspended ?? 0}</span>
-            <span className="kpi-label">Suspendidos</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{metrics.users}</span>
-            <span className="kpi-label">Usuarios</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{metrics.memberships}</span>
-            <span className="kpi-label">Membresías</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{metrics.pendingInvitations}</span>
-            <span className="kpi-label">Invitaciones</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{metrics.driveConnected}</span>
-            <span className="kpi-label">Drive conectado</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{metrics.whatsappConnected}</span>
-            <span className="kpi-label">WhatsApp conectado</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{metrics.sheets}</span>
-            <span className="kpi-label">Hojas creadas</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-value">{formatClp(metrics.monthlyRevenueClp)}</span>
-            <span className="kpi-label">Ingreso mensual</span>
-          </div>
-        </div>
+        <p className="admin-hint">Pulsa una tarjeta para ver el detalle de esa métrica.</p>
+        <KpiGrid metrics={metrics} details={details} />
       </section>
 
       <section id="negocios">

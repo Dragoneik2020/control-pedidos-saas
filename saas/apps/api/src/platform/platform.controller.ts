@@ -1,7 +1,12 @@
 import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
 import type { Plan } from '@prisma/client';
 import { PlatformGuard, type PlatformRequest } from './platform.guard';
-import { PlatformService, type PlatformMetrics, type PlatformTenant } from './platform.service';
+import {
+  PlatformService,
+  type PlatformDetails,
+  type PlatformMetrics,
+  type PlatformTenant,
+} from './platform.service';
 
 @Controller('platform')
 @UseGuards(PlatformGuard)
@@ -12,6 +17,12 @@ export class PlatformController {
   @Get('metrics')
   async metrics(): Promise<PlatformMetrics> {
     return this.platform.metrics();
+  }
+
+  /** Detalle real detrás de cada métrica. */
+  @Get('details')
+  async details(): Promise<PlatformDetails> {
+    return this.platform.details();
   }
 
   /** Negocios con sus conexiones. */
