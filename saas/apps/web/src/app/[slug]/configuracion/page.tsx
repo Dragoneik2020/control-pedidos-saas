@@ -45,17 +45,6 @@ export default async function ConfiguracionPage({
     redirect(`/${slug}/configuracion?drive=${created.ok ? 'hoja-creada' : 'error'}`);
   }
 
-  async function disconnectDrive(): Promise<void> {
-    'use server';
-    const cookieHeader = (await cookies()).toString();
-    const done = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/google/disconnect`, {
-      method: 'POST',
-      headers: { cookie: cookieHeader },
-      cache: 'no-store',
-    });
-    redirect(done.ok ? '/?drive=desconectado' : `/${slug}/configuracion?drive=error`);
-  }
-
   return (
     <>
       <p className="eyebrow">Configuración</p>
@@ -92,9 +81,9 @@ export default async function ConfiguracionPage({
                   </button>
                 </form>
               )}
-              <form action={disconnectDrive}>
+              <form action={`${PUBLIC_API}/api/v1/auth/logout`} method="post">
                 <button className="button button-ghost" type="submit">
-                  Desconectar cuenta
+                  Cerrar sesión
                 </button>
               </form>
             </>
