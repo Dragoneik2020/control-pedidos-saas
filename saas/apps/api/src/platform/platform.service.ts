@@ -6,10 +6,14 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { Plan } from '@prisma/client';
 import { hashToken } from '../auth/auth.service';
+import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
+import { MercadoPagoService } from '../billing/mercado-pago.service';
+import { resolveTenantAccess } from '../tenants/tenant-access';
 import { WRITE_BLOCKED_STATUSES } from '../tenants/tenant-status';
 
 export interface PlatformMetrics {
@@ -71,6 +75,21 @@ export interface AuditResult {
   limit: number;
   totalPages: number;
   actions: string[];
+}
+
+export interface BillingResult {
+  ok: true;
+  subscription?: {
+    id: string;
+    planCode: string;
+    planName: string;
+    status: string;
+    provider: string;
+    providerSubscriptionId: string | null;
+    currentPeriodStart: string | null;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
 }
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -141,6 +160,7 @@ export class PlatformService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsappService,
+    private readonly mercadoPago: MercadoPagoService,
   ) {}
 
   /** Métricas reales de la plataforma. */
@@ -658,5 +678,238 @@ export class PlatformService {
     });
 
     return { ok: true, ended: true };
+  }
+
+  /** Estado de facturación: plan, suscripción y próxima fecha de cobro. */
+  async getBilling(userId: string, tenantId: string): Promise<BillingResult> {
+    await resolveTenantAccess(this.prisma, userId, tenantId, ['owner']);
+    const sub = await this.prisma.subscription.findFirst({ where: { tenantId } });
+    if (!sub) return { ok: true, subscription: null };
+
+    const plan = await this.prisma.plan.findUnique({ where: { id: sub.planId } });
+    return {
+      ok: true,
+      subscription: {
+        id: sub.id,
+        planCode: plan?.code ?? '',
+        planName: plan?.name ?? '',
+        status: sub.status,
+        provider: sub.provider,
+        providerSubscriptionId: sub.providerSubscriptionId,
+        currentPeriodStart: sub.currentPeriodStart?.toISOString() ?? null,
+        currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      },
+    };
+  }
+
+  /** Crea una preferencia de pago en el proveedor y guarda la suscripción (trial de 30 días). */
+  async createSubscription(
+    userId: string,
+    tenantId: string,
+    planId: string,
+  ): Promise<{ ok: true; preferenceId: string; error?: string }> {
+    await resolveTenantAccess(this.prisma, userId, tenantId, ['owner'], true);
+    const plan = await this.prisma.plan.findUnique({ where: { id: planId } });
+    if (!plan) throw new NotFoundException('Plan no encontrado.');
+    if (plan.code === 'trial') throw new BadRequestException('El plan trial no admite suscripciones; elige basico o pro.');
+    if (!plan.active) throw new BadRequestException('El plan no está activo.');
+
+    const apiUrl = getConfig().API_URL;
+    const result = await this.mercadoPago.createPreference(
+      tenantId,
+      plan.code,
+      `${apiUrl}/tenants/${tenantId}/billing/success`,
+      `${apiUrl}/tenants/${tenantId}/billing/failure`,
+    );
+    if (!result.ok) return { ok: true, preferenceId: '', error: result.error };
+
+    const now = new Date();
+    const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    const existing = await this.prisma.subscription.findFirst({ where: { tenantId } });
+    if (existing) {
+      await this.prisma.subscription.update({
+        where: { id: existing.id },
+        data: {
+          planId: plan.id,
+          provider: 'mercadopago',
+          providerSubscriptionId: result.preferenceId,
+          status: 'trialing',
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          cancelAtPeriodEnd: false,
+        },
+      });
+      await this.recordSubscriptionAudit(tenantId, 'subscription.updated', existing.id, {
+        provider: 'mercadopago',
+        planCode: plan.code,
+        preferenceId: result.preferenceId,
+      });
+    } else {
+      const created = await this.prisma.subscription.create({
+        data: {
+          tenantId,
+          planId: plan.id,
+          provider: 'mercadopago',
+          providerCustomerId: '',
+          providerSubscriptionId: result.preferenceId,
+          status: 'trialing',
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+        },
+      });
+      await this.recordSubscriptionAudit(tenantId, 'subscription.created', created.id, {
+        provider: 'mercadopago',
+        planCode: plan.code,
+        preferenceId: result.preferenceId,
+      });
+    }
+
+    return { ok: true, preferenceId: result.preferenceId ?? '' };
+  }
+
+  /** Enlace al portal de cliente del proveedor. */
+  async getPortalUrl(userId: string, tenantId: string): Promise<{ ok: true; url: string }> {
+    await resolveTenantAccess(this.prisma, userId, tenantId, ['owner']);
+    const url = process.env.MERCADO_PAGO_PORTAL_URL ?? 'https://www.mercadopago.com';
+    return { ok: true, url };
+  }
+
+  /** Webhook firmado del proveedor de pagos (interno). */
+  async handleWebhook(body: unknown, signature: string): Promise<{ ok: true; verified: boolean }> {
+    const verified = this.mercadoPago.verifyWebhookSignature(
+      typeof body === 'string' ? body : JSON.stringify(body ?? {}),
+      signature,
+    );
+    if (!verified) throw new UnauthorizedException('Firma de webhook inválida.');
+
+    let payload: Record<string, unknown>;
+    if (typeof body === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(body);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new BadRequestException('Cuerpo de webhook inválido.');
+        }
+        payload = parsed as Record<string, unknown>;
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        throw new BadRequestException('Cuerpo de webhook inválido.');
+      }
+    } else if (body && typeof body === 'object' && !Array.isArray(body)) {
+      payload = body as Record<string, unknown>;
+    } else {
+      throw new BadRequestException('Cuerpo de webhook inválido.');
+    }
+
+    const eventType =
+      typeof payload.type === 'string'
+        ? payload.type
+        : typeof payload.event === 'string'
+          ? payload.event
+          : 'unknown';
+    const data: Record<string, unknown> =
+      payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+        ? (payload.data as Record<string, unknown>)
+        : payload;
+
+    // Idempotencia: registrar cada evento una sola vez (provider + eventId).
+    const eventId =
+      typeof payload.id === 'string'
+        ? payload.id
+        : typeof payload.eventId === 'string'
+          ? payload.eventId
+          : eventType;
+    const existingEvent = await this.prisma.webhookEvent.findUnique({
+      where: { provider_eventId: { provider: 'mercadopago', eventId } },
+    });
+    if (!existingEvent) {
+      await this.prisma.webhookEvent.create({
+        data: {
+          provider: 'mercadopago',
+          eventId,
+          type: eventType,
+          payload: payload as Prisma.InputJsonValue,
+        },
+      });
+    }
+
+    // Buscar la suscripción asociada (por providerSubscriptionId o tenantId).
+    const providerSubId =
+      typeof data.providerSubscriptionId === 'string'
+        ? data.providerSubscriptionId
+        : typeof data.id === 'string'
+          ? data.id
+          : null;
+    let sub = providerSubId
+      ? await this.prisma.subscription.findFirst({ where: { providerSubscriptionId: providerSubId } })
+      : null;
+    if (!sub) {
+      const tenantId = typeof data.tenantId === 'string' ? data.tenantId : null;
+      if (tenantId) sub = await this.prisma.subscription.findFirst({ where: { tenantId } });
+    }
+
+    // Determinar el nuevo estado de la suscripción.
+    let status: string | null = null;
+    if (typeof data.status === 'string') status = data.status;
+    if (!status) {
+      if (/cancel/i.test(eventType)) status = 'canceled';
+      else if (/delay|past_due/i.test(eventType)) status = 'past_due';
+      else if (/create|new|subscription/i.test(eventType)) status = 'trialing';
+      else status = 'active';
+    }
+    const SUB_STATUSES = ['trialing', 'active', 'past_due', 'canceled', 'unpaid'];
+    if (!status || !SUB_STATUSES.includes(status)) {
+      throw new BadRequestException('Estado de suscripción inválido.');
+    }
+
+    if (sub) {
+      const updated = await this.prisma.subscription.update({
+        where: { id: sub.id },
+        data: {
+          status,
+          currentPeriodStart:
+            typeof data.currentPeriodStart === 'string'
+              ? new Date(data.currentPeriodStart)
+              : sub.currentPeriodStart,
+          currentPeriodEnd:
+            typeof data.currentPeriodEnd === 'string'
+              ? new Date(data.currentPeriodEnd)
+              : sub.currentPeriodEnd,
+          cancelAtPeriodEnd:
+            typeof data.cancelAtPeriodEnd === 'boolean'
+              ? data.cancelAtPeriodEnd
+              : sub.cancelAtPeriodEnd,
+        },
+      });
+      await this.recordSubscriptionAudit(sub.tenantId, 'subscription.updated', updated.id, {
+        provider: 'mercadopago',
+        event: eventType,
+        eventId,
+        status: updated.status,
+      });
+    }
+
+    return { ok: true, verified: true };
+  }
+
+  /** Registra una auditoría para la suscripción. */
+  private async recordSubscriptionAudit(
+    tenantId: string,
+    action: string,
+    entityId: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        actorType: 'user',
+        actorUserId: null,
+        action,
+        entityType: 'subscription',
+        entityId,
+        metadata: metadata as Prisma.InputJsonValue,
+      },
+    });
   }
 }
