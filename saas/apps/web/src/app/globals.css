@@ -906,6 +906,10 @@ button.button-ghost {
   min-width: 0;
 }
 
+.team-member strong {
+  overflow-wrap: anywhere;
+}
+
 .team-email {
   color: var(--text-muted);
   font-size: 0.8rem;
@@ -919,16 +923,20 @@ button.button-ghost {
   font-size: 0.85rem;
 }
 
+/* La tarjeta puede ser angosta en cualquier pantalla: el formulario siempre en vertical. */
 .team-invite {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: 1fr;
   gap: 0.6rem;
-  align-items: end;
   margin-top: 1rem;
 }
 
 .team-invite .field {
   margin-top: 0;
+}
+
+.team-invite .button {
+  justify-self: start;
 }
 
 @media (max-width: 620px) {
@@ -1071,9 +1079,7 @@ button.button-ghost {
   }
 
   .team-list select,
-  .team-invite select,
-  .team-remove,
-  .team-invite .button {
+  .team-remove {
     width: 100%;
   }
 
