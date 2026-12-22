@@ -13,6 +13,7 @@ interface SessionUser {
 }
 
 interface Membership {
+  tenantId: string;
   tenantSlug: string;
   tenantName: string;
   role: string;
@@ -21,6 +22,12 @@ interface Membership {
 interface MeResponse {
   user: SessionUser;
   memberships: Membership[];
+}
+
+interface DriveStatus {
+  connected: boolean;
+  googleEmail: string | null;
+  sheet: { spreadsheetId: string } | null;
 }
 
 /** Lee la sesión desde la API reenviando la cookie del navegador. */
@@ -39,10 +46,31 @@ async function getSession(): Promise<MeResponse | null> {
   }
 }
 
-export default async function HomePage() {
+/** Estado de Drive del negocio (para sincronizar la landing con el panel). */
+async function getDriveStatus(tenantId: string): Promise<DriveStatus | null> {
+  try {
+    const cookie = (await cookies()).toString();
+    const res = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenantId}/google/status`, {
+      headers: { cookie },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as DriveStatus;
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ drive?: string }>;
+}) {
+  const { drive } = await searchParams;
   const session = await getSession();
   const user = session?.user ?? null;
   const membership = session?.memberships[0] ?? null;
+  const driveStatus = membership ? await getDriveStatus(membership.tenantId) : null;
 
   return (
     <div className="shell">
@@ -68,6 +96,11 @@ export default async function HomePage() {
               Activos, historial, agenda y avisos por WhatsApp en un solo lugar. Tus registros siguen
               siendo tuyos: viven en la hoja de Google Drive de tu negocio.
             </p>
+            {drive === 'desconectado' ? (
+              <p className="notice notice-ok" role="status">
+                Cuenta de Google desconectada.
+              </p>
+            ) : null}
             <div className="actions">
               {user ? (
                 <>
@@ -99,32 +132,56 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <aside className="panel" aria-label="Próximos pasos del servicio">
-            <h2>Qué incluye la primera versión</h2>
-            <ol className="steps">
-              <li>
-                <span className="step-num">1</span>
-                <div>
-                  <strong>Tu hoja en tu Drive</strong>
-                  <span>Creamos la hoja con el esquema de pedidos e historial, sin pedir acceso a todo tu Drive.</span>
-                </div>
-              </li>
-              <li>
-                <span className="step-num">2</span>
-                <div>
-                  <strong>Pedidos y agenda</strong>
-                  <span>Registra pedidos, cambia su estado, marca pagos y revisa las entregas del mes.</span>
-                </div>
-              </li>
-              <li>
-                <span className="step-num">3</span>
-                <div>
-                  <strong>WhatsApp por negocio</strong>
-                  <span>Conecta tu número escaneando un código QR y avisa a tus clientes cuando su pedido avance.</span>
-                </div>
-              </li>
-            </ol>
-          </aside>
+          {membership ? (
+            <aside className="panel" aria-label="Resumen de tu negocio">
+              <h2>Tu negocio</h2>
+              <p className="panel-tenant">{membership.tenantName}</p>
+              <div className="panel-chips">
+                <span className={driveStatus?.connected ? 'pill pill-ok' : 'pill pill-warn'}>
+                  {driveStatus?.connected ? 'Drive conectado' : 'Drive sin conectar'}
+                </span>
+                <span className={driveStatus?.sheet ? 'pill pill-ok' : 'pill'}>
+                  {driveStatus?.sheet ? 'Hoja creada' : 'Sin hoja'}
+                </span>
+              </div>
+              {driveStatus?.googleEmail ? (
+                <p className="panel-muted">{driveStatus.googleEmail}</p>
+              ) : null}
+              <nav className="panel-links" aria-label="Accesos del panel">
+                <Link href={`/${membership.tenantSlug}`}>Pedidos activos</Link>
+                <Link href={`/${membership.tenantSlug}/historial`}>Historial</Link>
+                <Link href={`/${membership.tenantSlug}/agenda`}>Agenda</Link>
+                <Link href={`/${membership.tenantSlug}/configuracion`}>Configuración</Link>
+              </nav>
+            </aside>
+          ) : (
+            <aside className="panel" aria-label="Próximos pasos del servicio">
+              <h2>Qué incluye la primera versión</h2>
+              <ol className="steps">
+                <li>
+                  <span className="step-num">1</span>
+                  <div>
+                    <strong>Tu hoja en tu Drive</strong>
+                    <span>Creamos la hoja con el esquema de pedidos e historial, sin pedir acceso a todo tu Drive.</span>
+                  </div>
+                </li>
+                <li>
+                  <span className="step-num">2</span>
+                  <div>
+                    <strong>Pedidos y agenda</strong>
+                    <span>Registra pedidos, cambia su estado, marca pagos y revisa las entregas del mes.</span>
+                  </div>
+                </li>
+                <li>
+                  <span className="step-num">3</span>
+                  <div>
+                    <strong>WhatsApp por negocio</strong>
+                    <span>Conecta tu número escaneando un código QR y avisa a tus clientes cuando su pedido avance.</span>
+                  </div>
+                </li>
+              </ol>
+            </aside>
+          )}
         </div>
       </main>
 
