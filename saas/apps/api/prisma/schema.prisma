@@ -54,6 +54,7 @@ model Tenant {
   subscriptions       Subscription[]
   auditLogs           AuditLog[]
   idempotencyKeys     IdempotencyKey[]
+  invitations         Invitation[]
 
   @@map("tenants")
 }
@@ -74,6 +75,7 @@ model User {
   googleConnections   GoogleConnection[]
   settingsUpdated     TenantSettings[] @relation("SettingsUpdatedBy")
   auditLogs           AuditLog[]       @relation("AuditActor")
+  sentInvitations     Invitation[]     @relation("InvitationInvitedBy")
 
   @@map("users")
 }
@@ -312,6 +314,23 @@ model IdempotencyKey {
 
   @@id([tenantId, key])
   @@map("idempotency_keys")
+}
+
+model Invitation {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  email       String
+  role        String
+  tokenHash   String    @unique @map("token_hash")
+  invitedBy   String?   @map("invited_by") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invitedByUser User?   @relation("InvitationInvitedBy", fields: [invitedBy], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, email])
+  @@map("invitations")
 }
 
 model AuditLog {

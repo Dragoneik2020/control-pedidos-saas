@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@n
 import type { User } from '@prisma/client';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { MembersService, type MemberView } from './members.service';
+import { MembersService, type InviteResult, type MemberView } from './members.service';
 
 @Controller('tenants/:tenantId/members')
 @UseGuards(AuthGuard)
@@ -15,13 +15,13 @@ export class MembersController {
     return this.members.list(user.id, tenantId);
   }
 
-  /** Invita por correo a un usuario registrado. */
+  /** Invita por correo: agrega al equipo o genera un enlace de invitación. */
   @Post()
   async invite(
     @CurrentUser() user: User,
     @Param('tenantId') tenantId: string,
     @Body() body: { email?: unknown; role?: unknown },
-  ): Promise<MemberView> {
+  ): Promise<InviteResult> {
     const email = typeof body.email === 'string' ? body.email : '';
     const role = typeof body.role === 'string' ? body.role : '';
     return this.members.invite(user.id, tenantId, email, role);

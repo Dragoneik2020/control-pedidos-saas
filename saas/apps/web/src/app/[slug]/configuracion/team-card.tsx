@@ -32,6 +32,14 @@ export default function TeamCard({ tenantId, members, canManage, isOwner, curren
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('operator');
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  interface InviteResponse {
+    kind?: string;
+    inviteUrl?: string;
+    message?: string;
+  }
 
   async function call(path: string, init: RequestInit): Promise<boolean> {
     setBusy(true);
@@ -42,6 +50,13 @@ export default function TeamCard({ tenantId, members, canManage, isOwner, curren
         const data = (await res.json().catch(() => ({}))) as { message?: string };
         setError(typeof data.message === 'string' ? data.message : 'No se pudo completar la acción.');
         return false;
+      }
+      if (path === '') {
+        const data = (await res.json().catch(() => ({}))) as InviteResponse;
+        if (data.kind === 'invitation' && data.inviteUrl) {
+          setInviteUrl(data.inviteUrl);
+          setCopied(false);
+        }
       }
       router.refresh();
       return true;
@@ -136,13 +151,31 @@ export default function TeamCard({ tenantId, members, canManage, isOwner, curren
         </form>
       ) : null}
 
+      {inviteUrl ? (
+        <div className="invite-link" role="status">
+          <p>Enlace de invitación generado (válido 7 días):</p>
+          <code>{inviteUrl}</code>
+          <div className="invite-link-actions">
+            <button
+              className="button button-ghost"
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(inviteUrl).then(() => setCopied(true));
+              }}
+            >
+              {copied ? 'Copiado ✓' : 'Copiar enlace'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {error ? (
         <p className="form-error" role="alert">
           {error}
         </p>
       ) : null}
       <p className="field-hint">
-        Solo se puede invitar a personas que ya hayan entrado una vez con Google.
+        Si el correo aún no tiene cuenta, se genera un enlace para que entre con Google y acepte.
       </p>
     </section>
   );
