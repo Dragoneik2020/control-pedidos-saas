@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Plan } from '@prisma/client';
+import type { Request } from 'express';
 import { PlatformGuard, type PlatformRequest } from './platform.guard';
 import {
   PlatformService,
@@ -66,4 +67,30 @@ export class PlatformController {
     const status = typeof body.status === 'string' ? body.status : '';
     return this.platform.setTenantStatus(req.platformRole, req.user.id, tenantId, status);
   }
+
+  /** Entra al panel de un negocio (impersonación) con motivo obligatorio. */
+  @Post('tenants/:tenantId/impersonate')
+  async impersonate(
+    @Req() req: PlatformRequest,
+    @Param('tenantId') tenantId: string,
+    @Body() body: { reason?: unknown },
+  ): Promise<{ ok: true; tenant: { id: string; slug: string; name: string } }> {
+    return this.platform.startImpersonation(
+      req.platformRole,
+      req.user.id,
+      tenantId,
+      body?.reason,
+      readSessionToken(req),
+    );
+  }
+
+  /** Sale de la impersonación activa y vuelve al panel de plataforma. */
+  @Delete('impersonation')
+  async endImpersonation(@Req() req: PlatformRequest): Promise<{ ok: true; ended: boolean }> {
+    return this.platform.endImpersonation(req.user.id, readSessionToken(req));
+  }
+}
+
+function readSessionToken(req: Request): string | null {
+  return (req.cookies as Record<string, string | undefined> | undefined)?.['saas_session'] ?? null;
 }

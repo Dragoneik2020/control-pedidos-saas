@@ -9,7 +9,7 @@ import type { Tenant } from '@prisma/client';
 import { DEFAULT_WA_TEMPLATES, WA_EVENTS, whatsappTemplateSchema, type WaEvent } from '@pedidos/shared';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
-import { assertTenantWritable } from '../tenants/tenant-status';
+import { resolveTenantAccess } from '../tenants/tenant-access';
 
 interface OpenwaSession {
   id: string;
@@ -222,15 +222,7 @@ export class WhatsappService {
   }
 
   private async requireMembership(userId: string, tenantId: string, roles?: string[], write = false) {
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, tenantId, status: 'active' },
-    });
-    if (!membership) throw new NotFoundException('Negocio no encontrado.');
-    if (roles && !roles.includes(membership.role)) {
-      throw new ForbiddenException('Tu rol no permite esta acción.');
-    }
-    if (write) await assertTenantWritable(this.prisma, tenantId);
-    return membership;
+    return resolveTenantAccess(this.prisma, userId, tenantId, roles, write);
   }
 }
 

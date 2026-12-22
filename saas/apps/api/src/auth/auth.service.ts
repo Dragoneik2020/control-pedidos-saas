@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
-import type { User } from '@prisma/client';
+import type { AuthSession, User } from '@prisma/client';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
+
+export interface SessionWithUser {
+  session: AuthSession;
+  user: User;
+}
 
 /** Duración de la sesión propia (cookie HttpOnly). */
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -113,14 +118,21 @@ export class AuthService {
     return { token, expiresAt };
   }
 
-  /** Devuelve el usuario dueño de la sesión si el token es válido y no expiró. */
-  async findSessionUser(token: string): Promise<User | null> {
+  /** Devuelve sesión y usuario si el token es válido y no expiró. */
+  async findSession(token: string): Promise<SessionWithUser | null> {
     const session = await this.prisma.authSession.findUnique({
       where: { tokenHash: hashToken(token) },
       include: { user: true },
     });
     if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now()) return null;
-    return session.user;
+    const { user, ...rest } = session;
+    return { session: rest, user };
+  }
+
+  /** Devuelve el usuario dueño de la sesión si el token es válido y no expiró. */
+  async findSessionUser(token: string): Promise<User | null> {
+    const found = await this.findSession(token);
+    return found?.user ?? null;
   }
 
   /** Revoca la sesión (logout). */

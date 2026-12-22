@@ -28,6 +28,7 @@ interface MeMemberInvitation {
 interface MeResponse {
   user: { id: string; email: string; name: string | null; avatarUrl: string | null };
   platformRole: string | null;
+  impersonation: { tenantId: string; tenantSlug: string; tenantName: string } | null;
   memberships: MeMembership[];
   pendingInvitations: MeMemberInvitation[];
 }
@@ -95,9 +96,10 @@ export class AuthController {
   @Get('me')
   async me(@Req() req: Request): Promise<MeResponse> {
     const token = readSessionToken(req);
-    const user = token ? await this.auth.findSessionUser(token) : null;
-    if (!user) throw new UnauthorizedException('Sesión inválida o expirada.');
-    const [memberships, platformUser, pending] = await Promise.all([
+    const found = token ? await this.auth.findSession(token) : null;
+    if (!found) throw new UnauthorizedException('Sesión inválida o expirada.');
+    const { user, session } = found;
+    const [memberships, platformUser, pending, impersonatedTenant] = await Promise.all([
       this.prisma.membership.findMany({
         where: { userId: user.id, status: 'active' },
         include: { tenant: true },
@@ -109,10 +111,23 @@ export class AuthController {
         include: { tenant: true },
         orderBy: { createdAt: 'desc' },
       }),
+      session.impersonatedTenantId
+        ? this.prisma.tenant.findUnique({
+            where: { id: session.impersonatedTenantId },
+            select: { id: true, slug: true, name: true },
+          })
+        : Promise.resolve(null),
     ]);
     return {
       user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl },
       platformRole: platformUser?.role ?? null,
+      impersonation: impersonatedTenant
+        ? {
+            tenantId: impersonatedTenant.id,
+            tenantSlug: impersonatedTenant.slug,
+            tenantName: impersonatedTenant.name,
+          }
+        : null,
       memberships: memberships.map((m) => ({
         tenantId: m.tenantId,
         tenantSlug: m.tenant.slug,

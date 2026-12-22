@@ -1,5 +1,13 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { Plan } from '@prisma/client';
+import { hashToken } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
 import { WRITE_BLOCKED_STATUSES } from '../tenants/tenant-status';
@@ -562,5 +570,93 @@ export class PlatformService {
       return row;
     });
     return { id: updated.id, status: updated.status, whatsappClosed };
+  }
+
+  /** Inicia una impersonación del negocio con motivo obligatorio (solo admin de plataforma). */
+  async startImpersonation(
+    actorRole: string,
+    actorUserId: string,
+    tenantId: string,
+    reasonRaw: unknown,
+    token: string | null,
+  ): Promise<{ ok: true; tenant: { id: string; slug: string; name: string } }> {
+    if (actorRole !== 'admin') {
+      throw new ForbiddenException('Solo un administrador de plataforma puede entrar como negocio.');
+    }
+    const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : '';
+    if (reason.length < 5 || reason.length > 300) {
+      throw new BadRequestException('Indica un motivo de entre 5 y 300 caracteres para la impersonación.');
+    }
+    if (!UUID_RE.test(tenantId)) throw new NotFoundException('Negocio no encontrado.');
+    if (!token) throw new UnauthorizedException('Sesión inválida o expirada.');
+
+    const tokenHash = hashToken(token);
+    const [tenant, session] = await Promise.all([
+      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, slug: true, name: true } }),
+      this.prisma.authSession.findUnique({ where: { tokenHash } }),
+    ]);
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+    if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now() || session.userId !== actorUserId) {
+      throw new UnauthorizedException('Sesión inválida o expirada.');
+    }
+    if (session.impersonatedTenantId) {
+      throw new BadRequestException('Ya hay una impersonación activa. Sal de ella antes de iniciar otra.');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.authSession.update({
+        where: { id: session.id },
+        data: { impersonatedTenantId: tenantId, platformActorId: actorUserId },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'tenant.impersonation_started',
+          entityType: 'tenant',
+          entityId: tenantId,
+          metadata: { reason },
+        },
+      });
+    });
+
+    return { ok: true, tenant };
+  }
+
+  /** Termina la impersonación activa de la sesión actual. */
+  async endImpersonation(actorUserId: string, token: string | null): Promise<{ ok: true; ended: boolean }> {
+    if (!token) throw new UnauthorizedException('Sesión inválida o expirada.');
+    const session = await this.prisma.authSession.findUnique({ where: { tokenHash: hashToken(token) } });
+    if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException('Sesión inválida o expirada.');
+    }
+    const tenantId = session.impersonatedTenantId;
+    if (!tenantId) return { ok: true, ended: false };
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, slug: true, name: true },
+    });
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.authSession.update({
+        where: { id: session.id },
+        data: { impersonatedTenantId: null, platformActorId: null },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'tenant.impersonation_ended',
+          entityType: 'tenant',
+          entityId: tenantId,
+          metadata: { tenantSlug: tenant?.slug ?? null, tenantName: tenant?.name ?? null },
+        },
+      });
+    });
+
+    return { ok: true, ended: true };
   }
 }

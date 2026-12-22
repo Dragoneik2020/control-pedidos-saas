@@ -27,11 +27,12 @@ interface PlanItem {
 }
 
 export default async function AdminPage() {
-  const [metricsRes, tenantsRes, plansRes, detailsRes] = await Promise.all([
+  const [metricsRes, tenantsRes, plansRes, detailsRes, meRes] = await Promise.all([
     apiGet<KpiMetrics>('/api/v1/platform/metrics'),
     apiGet<PlatformTenant[]>('/api/v1/platform/tenants'),
     apiGet<PlanItem[]>('/api/v1/platform/plans'),
     apiGet<KpiDetails>('/api/v1/platform/details'),
+    apiGet<{ platformRole: string | null }>('/api/v1/auth/me'),
   ]);
 
   if (!metricsRes.ok || !metricsRes.data) {
@@ -46,6 +47,7 @@ export default async function AdminPage() {
   const metrics = metricsRes.data;
   const tenants = tenantsRes.data ?? [];
   const plans = plansRes.data ?? [];
+  const canImpersonate = meRes.data?.platformRole === 'admin';
   const details: KpiDetails = detailsRes.data ?? {
     tenants: [],
     users: [],
@@ -76,6 +78,7 @@ export default async function AdminPage() {
               <TenantCard
                 key={tenant.id}
                 tenant={tenant}
+                canImpersonate={canImpersonate}
                 plans={plans.map(
                   (p): PlanOption => ({
                     id: p.id,

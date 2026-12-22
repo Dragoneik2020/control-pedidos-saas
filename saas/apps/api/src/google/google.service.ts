@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { getConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
-import { assertTenantWritable } from '../tenants/tenant-status';
+import { resolveTenantAccess, type TenantAccess } from '../tenants/tenant-access';
 
 /** Scopes mínimos: crear/leer la hoja propia del negocio. */
 const DRIVE_SCOPES = [
@@ -277,16 +277,8 @@ export class GoogleService {
   }
 
   /** Verifica que el usuario sea miembro activo (y opcionalmente de ciertos roles). */
-  async requireMembership(userId: string, tenantId: string, roles?: string[], write = false): Promise<Membership> {
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, tenantId, status: 'active' },
-    });
-    if (!membership) throw new NotFoundException('Negocio no encontrado.');
-    if (roles && !roles.includes(membership.role)) {
-      throw new ForbiddenException('Tu rol no permite esta acción.');
-    }
-    if (write) await assertTenantWritable(this.prisma, tenantId);
-    return membership;
+  async requireMembership(userId: string, tenantId: string, roles?: string[], write = false): Promise<TenantAccess> {
+    return resolveTenantAccess(this.prisma, userId, tenantId, roles, write);
   }
 }
 

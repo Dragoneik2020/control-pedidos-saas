@@ -15,7 +15,7 @@ import type { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { GoogleService } from '../google/google.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { assertTenantWritable } from '../tenants/tenant-status';
+import { resolveTenantAccess } from '../tenants/tenant-access';
 
 export type OrderScope = 'active' | 'history' | 'all';
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
@@ -216,14 +216,7 @@ export class OrdersService {
     roles?: string[],
     write = false,
   ): Promise<void> {
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, tenantId, status: 'active' },
-    });
-    if (!membership) throw new NotFoundException('Negocio no encontrado.');
-    if (roles && !roles.includes(membership.role)) {
-      throw new ForbiddenException('Tu rol no permite esta acción.');
-    }
-    if (write) await assertTenantWritable(this.prisma, tenantId);
+    await resolveTenantAccess(this.prisma, userId, tenantId, roles, write);
   }
 }
 

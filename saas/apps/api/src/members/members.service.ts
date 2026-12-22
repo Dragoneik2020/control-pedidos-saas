@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { getConfig } from '../config';
 import { hashToken } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { resolveTenantAccess, type TenantAccess } from '../tenants/tenant-access';
 import { assertTenantWritable } from '../tenants/tenant-status';
 
 export interface MemberView {
@@ -276,15 +277,12 @@ export class MembersService {
     }
   }
 
-  private async requireMembership(userId: string, tenantId: string, roles?: string[], write = false) {
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, tenantId, status: 'active' },
-    });
-    if (!membership) throw new NotFoundException('Negocio no encontrado.');
-    if (roles && !roles.includes(membership.role)) {
-      throw new ForbiddenException('Tu rol no permite esta acción.');
-    }
-    if (write) await assertTenantWritable(this.prisma, tenantId);
-    return membership;
+  private async requireMembership(
+    userId: string,
+    tenantId: string,
+    roles?: string[],
+    write = false,
+  ): Promise<TenantAccess> {
+    return resolveTenantAccess(this.prisma, userId, tenantId, roles, write);
   }
 }

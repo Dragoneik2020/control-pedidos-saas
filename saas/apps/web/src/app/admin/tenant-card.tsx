@@ -42,12 +42,17 @@ function clp(value: number): string {
 export default function TenantCard({
   tenant,
   plans,
+  canImpersonate,
 }: {
   tenant: TenantCardTenant;
   plans: PlanOption[];
+  canImpersonate: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [impersonating, setImpersonating] = useState(false);
+  const [reason, setReason] = useState('');
+  const [impersonateBusy, setImpersonateBusy] = useState(false);
   const [name, setName] = useState(tenant.name);
   const [slug, setSlug] = useState(tenant.slug);
   const [planId, setPlanId] = useState(tenant.planId);
@@ -61,7 +66,39 @@ export default function TenantCard({
     setSlug(tenant.slug);
     setPlanId(tenant.planId);
     setError(null);
+    setImpersonating(false);
     setEditing((v) => !v);
+  }
+
+  function openImpersonate(): void {
+    setReason('');
+    setError(null);
+    setEditing(false);
+    setImpersonating((v) => !v);
+  }
+
+  async function startImpersonation(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setImpersonateBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/platform/tenants/${tenant.id}/impersonate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { message?: string | string[] };
+        const message = Array.isArray(data.message) ? data.message.join(' ') : data.message;
+        setError(typeof message === 'string' ? message : `Error HTTP ${res.status}`);
+        return;
+      }
+      window.location.href = `/${tenant.slug}`;
+    } catch {
+      setError('Sin conexión con el servidor.');
+    } finally {
+      setImpersonateBusy(false);
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -140,6 +177,16 @@ export default function TenantCard({
         </div>
         <div className="admin-cell admin-cell-action">
           <div className="admin-tenant-actions">
+            {canImpersonate ? (
+              <button
+                className="button button-ghost"
+                type="button"
+                aria-expanded={impersonating}
+                onClick={openImpersonate}
+              >
+                {impersonating ? 'Cancelar' : 'Entrar'}
+              </button>
+            ) : null}
             <button
               className="button button-ghost"
               type="button"
@@ -154,6 +201,39 @@ export default function TenantCard({
           </div>
         </div>
       </article>
+
+      {impersonating ? (
+        <form className="admin-edit-form admin-impersonate-form" onSubmit={(e) => void startImpersonation(e)}>
+          <div className="field field-full">
+            <label htmlFor={`impersonate-reason-${tenant.id}`}>Motivo de la impersonación</label>
+            <input
+              id={`impersonate-reason-${tenant.id}`}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ej.: Revisar error de sincronización reportado por el cliente"
+              minLength={5}
+              maxLength={300}
+              required
+            />
+            <span className="field-hint">
+              Obligatorio (5 a 300 caracteres). Quedará en la auditoría junto con tu usuario y la fecha.
+            </span>
+          </div>
+          <div className="form-row admin-edit-actions">
+            <button className="button button-primary" type="submit" disabled={impersonateBusy}>
+              {impersonateBusy ? 'Entrando…' : `Entrar al panel de ${tenant.name}`}
+            </button>
+            <button className="button button-ghost" type="button" onClick={() => setImpersonating(false)}>
+              Cancelar
+            </button>
+          </div>
+          {error ? (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </form>
+      ) : null}
 
       {editing ? (
         <form className="admin-edit-form" onSubmit={(e) => void save(e)}>

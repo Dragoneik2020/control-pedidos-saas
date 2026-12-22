@@ -3,6 +3,7 @@ import type { Plan, Tenant } from '@prisma/client';
 import type { z } from 'zod';
 import { createTenantSchema } from '@pedidos/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { resolveTenantAccess } from './tenant-access';
 
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 
@@ -50,10 +51,7 @@ export class TenantsService {
   ): Promise<TenantWithPlan> {
     const tenant = await this.prisma.tenant.findUnique({ where, include: { plan: true } });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, tenantId: tenant.id, status: 'active' },
-    });
-    if (!membership) throw new NotFoundException('Negocio no encontrado.');
-    return { tenant, role: membership.role };
+    const access = await resolveTenantAccess(this.prisma, userId, tenant.id);
+    return { tenant, role: access.role };
   }
 }

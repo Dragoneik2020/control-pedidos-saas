@@ -43,6 +43,8 @@ const ACTION_LABEL: Record<string, string> = {
   'tenant.updated': 'Negocio editado',
   'tenant.status_changed': 'Estado cambiado',
   'tenant.created': 'Negocio creado',
+  'tenant.impersonation_started': 'Impersonación iniciada',
+  'tenant.impersonation_ended': 'Impersonación finalizada',
 };
 
 function formatWhen(iso: string): string {
@@ -64,6 +66,7 @@ function summarize(metadata: unknown): string {
     parts.push(`${String(m.from ?? '—')} → ${String(m.to ?? '—')}`);
   }
   if (m.whatsappClosed === true) parts.push('WhatsApp cerrado');
+  if (typeof m.reason === 'string' && m.reason.trim()) parts.push(`Motivo: ${m.reason.trim()}`);
 
   const changes = m.changes as Record<string, { from?: unknown; to?: unknown } | undefined> | undefined;
   if (changes && typeof changes === 'object') {

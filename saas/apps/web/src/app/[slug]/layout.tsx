@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, PUBLIC_API } from '../../lib/api';
 import type { TenantPanelData } from '../../lib/panel-types';
+import ImpersonationBanner from '../admin/impersonation-banner';
 import PanelNav from './panel-nav';
 
 export const metadata: Metadata = { title: 'Panel del negocio' };
 
 interface MeResponse {
   platformRole: string | null;
+  impersonation: { tenantId: string; tenantSlug: string; tenantName: string } | null;
 }
 
 export default async function TenantLayout({
@@ -27,6 +29,7 @@ export default async function TenantLayout({
   const { tenant } = res.data;
   const platformRole = me.data?.platformRole ?? null;
   const isPlatformAdmin = platformRole === 'admin' || platformRole === 'support';
+  const impersonation = me.data?.impersonation ?? null;
 
   return (
     <div className="shell">
@@ -54,6 +57,11 @@ export default async function TenantLayout({
           </form>
         </div>
       </header>
+      {impersonation && impersonation.tenantId === tenant.id ? (
+        <div className="wrap">
+          <ImpersonationBanner tenantName={tenant.name} />
+        </div>
+      ) : null}
       {tenant.status === 'suspended' || tenant.status === 'canceled' ? (
         <div className="wrap">
           <p className="notice notice-error" role="status">

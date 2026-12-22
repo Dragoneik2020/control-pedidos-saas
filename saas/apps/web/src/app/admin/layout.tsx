@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { apiGet, PUBLIC_API } from '../../lib/api';
+import ImpersonationBanner from './impersonation-banner';
 
 export const metadata: Metadata = { title: 'Administración' };
 
@@ -14,6 +15,7 @@ const SECTIONS = [
 interface MeResponse {
   user: { name: string | null; email: string };
   platformRole: string | null;
+  impersonation?: { tenantId: string; tenantSlug: string; tenantName: string } | null;
   memberships?: Array<{ tenantSlug: string }>;
 }
 
@@ -61,7 +63,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </header>
 
       {allowed ? (
-        <main className="wrap panel-main admin-main">{children}</main>
+        <main className="wrap panel-main admin-main">
+          {me.data?.impersonation ? <ImpersonationBanner tenantName={me.data.impersonation.tenantName} /> : null}
+          {children}
+        </main>
       ) : (
         <main className="wrap panel-main">
           <section className="panel-card panel-wide">

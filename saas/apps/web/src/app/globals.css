@@ -1389,6 +1389,52 @@ button.button-ghost {
   margin-top: 0.4rem;
 }
 
+/* Banner de impersonación */
+.impersonation-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1rem;
+  margin: 1rem 0 0;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  border-radius: 16px;
+  background: rgba(255, 209, 102, 0.08);
+  padding: 0.8rem 1rem;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.impersonation-banner p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.impersonation-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.impersonation-banner-actions .button {
+  margin-top: 0;
+  min-height: 2.3rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.84rem;
+}
+
+.impersonation-banner-error {
+  color: var(--danger);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-main .impersonation-banner {
+  margin: 0 0 1.2rem;
+}
+
 /* Auditoría en el panel SaaS */
 .audit-panel {
   display: grid;
