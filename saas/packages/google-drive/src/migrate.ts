@@ -132,7 +132,7 @@ function tabRange(tab: MigrationTab): string {
 }
 
 function tabRowPrefix(tab: MigrationTab): { firstHeader: number; firstData: number } {
-  return tab === 'pedidos' ? { firstHeader: 4, firstData: 6 } : { firstHeader: 0, firstData: 2 };
+  return tab === 'pedidos' ? { firstHeader: 4, firstData: 5 } : { firstHeader: 0, firstData: 1 };
 }
 
 const COMPARED_FIELDS: Array<keyof OrderRecord> = [
