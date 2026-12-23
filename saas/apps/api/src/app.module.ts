@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { ConfigModule } from './config.module';
@@ -10,6 +10,7 @@ import { OrdersModule } from './orders/orders.module';
 import { PlatformModule } from './platform/platform.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
+import { SecurityMiddleware } from './common/security.middleware';
 import { TenantsModule } from './tenants/tenants.module';
 import { TrialsModule } from './trials/trials.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
@@ -32,4 +33,8 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     TrialsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(SecurityMiddleware).forRoutes('*');
+  }
+}
