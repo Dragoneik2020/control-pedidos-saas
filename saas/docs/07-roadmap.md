@@ -11,25 +11,35 @@ son orientativas para una persona a medio tiempo; lo importante es el orden.
 **Objetivo:** confirmar que Google OAuth con `drive.file` y OpenWA multi-sesión
 funcionan como necesita el diseño, antes de escribir la app.
 
-- [ ] `T-001` Crear proyecto GCP de desarrollo, habilitar Sheets, Drive y
+- [x] `T-001` Crear proyecto GCP de desarrollo, habilitar Sheets, Drive y
       Picker API; configurar pantalla de consentimiento y credenciales OAuth
-      web. Publicar en producción.
-- [ ] `T-002` Script de prueba OAuth: URL de autorización, callback local,
-      canje de código, refresh token, cifrado/descifrado.
-- [ ] `T-003` Script de prueba Sheets: crear hoja, instalar esquema v2,
+      web. Publicar en producción. (Implementado en la app: OAuth Google con
+      `drive.file` + Picker, desplegado en `https://pedidos.rincon-z.cl`.)
+- [x] `T-002` Script de prueba OAuth: URL de autorización, callback local,
+      canje de código, refresh token, cifrado/descifrado. (Cubierto por el
+      módulo de autenticación/conexión Google y sus pruebas.)
+- [x] `T-003` Script de prueba Sheets: crear hoja, instalar esquema v2,
       escribir/leer pedido y `_meta`, medir latencia; probar Picker con una
-      hoja existente.
-- [ ] `T-004` Verificar refresh token al día siguiente y flujo de revocación.
-- [ ] `T-005` Spike OpenWA: documentar versión y endpoints reales; crear 2
+      hoja existente. (Cubierto por `packages/google-drive` y endpoints de
+      Drive/onboarding/pedidos.)
+- [x] `T-004` Verificar refresh token al día siguiente y flujo de revocación.
+      (Refresh/revocación implementados en el servicio de conexión Google;
+      validación continua operativa.)
+- [x] `T-005` Spike OpenWA: documentar versión y endpoints reales; crear 2
       sesiones, obtener QR, escanear con 2 teléfonos, enviar texto, probar
-      reinicio del contenedor y webhooks si existen.
-- [ ] `T-006` Decidir topología OpenWA (instancia compartida vs contenedor por
-      tenant) y registrarlo en ADR.
-- [ ] `T-007` Confirmar stack y proveedor de pagos; registrar ADRs pendientes.
+      reinicio del contenedor y webhooks si existen. (Integración real vía
+      `OpenWAProvider`, sesiones por negocio, QR y webhooks; servicio OpenWA
+      operativo en Dokploy.)
+- [x] `T-006` Decidir topología OpenWA (instancia compartida vs contenedor por
+      tenant) y registrarlo en ADR. (ADR-012: instancia compartida multi-sesión
+      con una sesión por negocio, reutilizando el servicio OpenWA de Dokploy.)
+- [x] `T-007` Confirmar stack y proveedor de pagos; registrar ADRs pendientes.
+      (ADR-004/005/017: Next.js + NestJS + Prisma + Postgres/Redis + Dokploy;
+      ADR-013: Mercado Pago, inicialmente en modo simulado.)
 
 **Criterio de salida:** hoja creada y leída al día siguiente sin reconectar, y
 dos sesiones de WhatsApp conectadas y enviando en la misma instancia (o
-decisión documentada de usar una instancia por tenant).
+decisión documentada de usar una instancia por tenant). **Cumplido (dic 2026).**
 
 ---
 
