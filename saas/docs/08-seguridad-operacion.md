@@ -53,6 +53,32 @@
   comparar.
 - Copia previa obligatoria antes de cualquier migración de hoja.
 
+### Comandos de respaldo y restauración (T-406)
+
+- **Hojas de tenants** (se ejecuta dentro del contenedor `api`; copia cada
+  hoja al Drive del negocio y purga copias con más de
+  `BACKUP_RETENTION_DAYS` días, por defecto 14):
+
+  ```sh
+  docker compose -f saas/infra/docker-compose.prod.yml exec -T api \
+    node tools/backups/backup-sheets.cjs
+  ```
+
+  Programarlo una vez al día con **Schedule Jobs** de Dokploy o cron en el VPS.
+  Usar `BACKUP_DRY_RUN=1` para probar sin escribir.
+
+- **PostgreSQL**: `saas/tools/backups/backup-postgres.sh` genera un
+  `pg_dump --format=custom` comprimido (y cifrado con `age` si se define
+  `BACKUP_AGE_PUBLIC_KEY`) en `BACKUP_DIR` y purga según retención.
+
+- **Restauración**: `CONFIRM=RESTORE RESTORE_FILE=<archivo>
+  saas/tools/backups/restore-postgres.sh` detiene `api`/`worker`, restaura y
+  los levanta. Verificar `/api/v1/readyz` y un tenant de prueba.
+
+- **Prueba obligatoria antes de cerrar Fase 4**: ejecutar ambos respaldos,
+  restaurar el dump en un entorno limpio y abrir una copia de hoja comparando
+  conteos y montos. Registrar resultado y fecha aquí.
+
 ## 4. Monitoreo y alertas
 
 - Healthchecks: `GET /healthz` (proceso vivo) y `/readyz` (Postgres y Redis).
