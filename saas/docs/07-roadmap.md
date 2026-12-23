@@ -91,8 +91,14 @@ gestionar pedidos desde el panel, con datos en su hoja.
       DNS apuntando. El build en VPS (2 GB RAM) satura el servidor y tumba
       Dokploy; se migro el compose a imagenes precompiladas GHCR (workflow
       `.github/workflows/build-saas-images.yml`) para desplegar por pull.
-      Confirmado: GHCR accesible desde Dokploy, redeploy por pull exitoso y
-      `/healthz`/`/readyz` responden 200.
+      Verificado 2026-12-23: GHCR accesible desde Dokploy, redeploy por pull
+      exitoso, HTTPS con redirección 301 HTTP→HTTPS, `/` y `/login` 200,
+      `/api/v1/healthz` 200 (`{"ok":true,"service":"api"}`),
+      `/api/v1/readyz` 200 (`postgres:true`, `redis:true`), ruta `/api`
+      enrutando a la API, `/negocio-inexistente` 404 y `/api/v1/auth/google`
+      redirigiendo a `accounts.google.com`. Pendiente de comprobación
+      operativa: backup manual de Postgres, login Google completo y alta de
+      negocio de prueba (ver checklist de `infra/DOKPLOY.md`).
 
 **Criterio de salida:** un usuario nuevo crea su negocio, conecta su Google,
 crea su hoja, registra/edita/entrega pedidos y los ve reflejados en su Google
