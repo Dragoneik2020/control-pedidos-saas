@@ -168,25 +168,34 @@ registrado en auditoría.
 **Objetivo:** pasar clientes actuales de la app de Apps Script y dejar el
 sistema listo para operar en serio.
 
-- [ ] `T-401` Migrador v1→v2 de hojas existentes (columna `Pagado`, fechas a
+- [x] `T-401` Migrador v1→v2 de hojas existentes (columna `Pagado`, fechas a
       texto, `_meta`, `next_order_seq`), probado con copias reales.
-- [ ] `T-402` Importar `PAGADOS_MAP` desde el script de cada cliente a la
+- [x] `T-402` Importar `PAGADOS_MAP` desde el script de cada cliente a la
       columna M (script puntual vía Apps Script o exportación manual).
 - [ ] `T-403` Conectar hojas de clientes actuales con el Picker (o por ID) y
       verificar pedidos e historial.
 - [ ] `T-404` Plan de corte por cliente: activar en SaaS, dejar la app antigua
       en solo lectura unos días, luego archivar.
-- [ ] `T-405` Hardening de seguridad: revisión de IDOR/aislamiento, rate
+- [x] `T-405` Hardening de seguridad: revisión de IDOR/aislamiento, rate
       limits, CSP, cabeceras, rotación de secretos, pruebas de restauración.
-- [ ] `T-406` Backups automáticos de hojas de tenants y prueba de restauración
+- [x] `T-406` Backups automáticos de hojas de tenants y prueba de restauración
       completa.
-- [ ] `T-407` Runbooks: hoja rota, token revocado, OpenWA caído, mensajes
+- [x] `T-407` Runbooks: hoja rota, token revocado, OpenWA caído, mensajes
       duplicados, restauración de base.
-- [ ] `T-408` Documentación de operación y onboarding de clientes (manual de
+- [x] `T-408` Documentación de operación y onboarding de clientes (manual de
       usuario corto en español).
 
 **Criterio de salida:** al menos un cliente real migrado y operando una semana
 en el SaaS sin pérdida de datos, con backups y runbooks probados.
+
+**Estado (dic 2026):** implementado en código/docs `T-401`, `T-402`,
+`T-405`, `T-406`, `T-407` y `T-408` (migrador con dry-run + respaldo
+Drive, herramientas de `PAGADOS_MAP`, middleware de cabeceras/origen/rate
+limit, scripts de backup/restore de hojas y Postgres, runbooks y manual).
+Pendiente operativo/real: `T-403` (correr migración en copia de cliente real),
+`T-404` (validar conteos/montos/fechas/IDs/duplicados con datos reales) y la
+prueba de restauración real de backups en entorno limpio antes de dar la fase
+por cerrada.
 
 ---
 
