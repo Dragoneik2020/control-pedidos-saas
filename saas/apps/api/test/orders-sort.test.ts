@@ -13,7 +13,7 @@ function order(overrides: Partial<OrderRecord>): OrderRecord {
     orderDate: '2026-12-20',
     deliveryDate: '2026-12-24',
     status: 'Pendiente',
-    priority: 'Normal',
+    priority: 'Media',
     notes: null,
     paid: false,
     location: 'pedidos',
