@@ -108,8 +108,10 @@ Por cada cliente de `admin/clientes.json`:
 1. Crear tenant (`POST /tenants`), plan según acuerdo, invitar al dueño.
 2. El dueño inicia sesión con su cuenta Google y conecta Drive (OAuth
    `drive.file`).
-3. Elegir la hoja existente con Google Picker → backend detecta v1 y ofrece
-   migrar (o migra automáticamente tras confirmar).
+3. Vincular la hoja existente desde **Configuración → Google Drive → Vincular hoja
+   existente** (enlace o ID). El backend detecta v1 y la migra a v2 creando antes
+   el respaldo; si ya es v2 solo la valida. Se pueden pegar los IDs pagados
+   exportados para conservarlos.
 4. Verificar pedidos activos, historial, agenda y totales contra la app
    antigua.
 5. Conectar WhatsApp con QR en el SaaS y probar un mensaje de prueba.

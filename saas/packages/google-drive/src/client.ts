@@ -606,7 +606,7 @@ export class TenantSheetsClient {
  * En dryRun solo informa el plan sin tocar la hoja ni crear la copia.
  */
   async migrateV1ToV2(
-  input: V1MigrationInput & { dryRun?: boolean },
+  input: Omit<V1MigrationInput, 'ordersValues' | 'historyValues'> & { dryRun?: boolean },
 ): Promise<V1MigrationResult> {
   const dryRun = Boolean(input.dryRun);
   if (!dryRun && !this.drive) {

@@ -84,7 +84,7 @@ Crear negocio (body):
 | `GET` | `/google/callback` | — | Callback OAuth: valida `state`, canjea código, cifra refresh token, guarda `google_connections`. Redirige al panel. |
 | `POST` | `/tenants/:tenantId/google/disconnect` | `owner` | Revoca token en Google (best effort) y marca `revoked`. |
 | `POST` | `/tenants/:tenantId/drive/sheets` | `owner`, `admin` | Crea una hoja nueva en el Drive del negocio e instala esquema v2. |
-| `POST` | `/tenants/:tenantId/drive/sheets/attach` | `owner`, `admin` | Vincula una hoja elegida con Google Picker (`{ spreadsheetId }`). Valida o migra. |
+| `POST` | `/tenants/:tenantId/drive/sheets/attach` | `owner`, `admin` | Vincula una hoja existente por enlace o ID (`{ spreadsheetId, dryRun?, pagadosMap? }`). Si es v1 la migra a v2 creando antes una copia de respaldo en Drive; si ya es v2 la valida. Devuelve `{ ok, dryRun, migrated, backupId, backupUrl, plan?, issues }`. |
 | `POST` | `/tenants/:tenantId/drive/sheets/verify` | `owner`, `admin` | Revalida esquema y estado; opcionalmente repara. |
 | `POST` | `/tenants/:tenantId/drive/sheets/repair` | `owner`, `admin` | Agrega encabezados/columnas/`_meta` faltantes sin borrar datos. |
 

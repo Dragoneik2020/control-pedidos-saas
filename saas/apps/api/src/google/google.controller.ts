@@ -1,10 +1,10 @@
-import { Controller, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import type { Response } from 'express';
 import { getConfig } from '../config';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { GoogleService, type DriveStatus } from './google.service';
+import { GoogleService, type AttachSheetInput, type AttachSheetResult, type DriveStatus } from './google.service';
 
 @Controller()
 export class GoogleController {
@@ -59,6 +59,17 @@ export class GoogleController {
     @Param('tenantId') tenantId: string,
   ): Promise<{ spreadsheetId: string; spreadsheetUrl: string | null; title: string }> {
     return this.google.createSheet(user.id, tenantId);
+  }
+
+  /** Vincula una hoja existente (por ID o enlace) y la migra a v2 si hace falta. */
+  @Post('tenants/:tenantId/drive/sheets/attach')
+  @UseGuards(AuthGuard)
+  async attachSheet(
+    @CurrentUser() user: User,
+    @Param('tenantId') tenantId: string,
+    @Body() body: AttachSheetInput,
+  ): Promise<AttachSheetResult> {
+    return this.google.attachSheet(user.id, tenantId, body ?? {});
   }
 
   /** Verifica la estructura de la hoja. */

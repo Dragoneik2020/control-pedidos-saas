@@ -192,7 +192,10 @@ en el SaaS sin pérdida de datos, con backups y runbooks probados.
 `T-405`, `T-406`, `T-407` y `T-408` (migrador con dry-run + respaldo
 Drive, herramientas de `PAGADOS_MAP`, middleware de cabeceras/origen/rate
 limit, scripts de backup/restore de hojas y Postgres, runbooks y manual).
-Pendiente operativo/real: `T-403` (correr migración en copia de cliente real),
+También quedó el flujo para ejecutar la migración: `POST
+/tenants/:tenantId/drive/sheets/attach` y la opción "Vincular hoja existente"
+en Configuración (por ID/enlace, con respaldo previo y mapa de pagados).
+Pendiente operativo/real: `T-403` (correr la migración en copia de cliente real),
 `T-404` (validar conteos/montos/fechas/IDs/duplicados con datos reales) y la
 prueba de restauración real de backups en entorno limpio antes de dar la fase
 por cerrada.

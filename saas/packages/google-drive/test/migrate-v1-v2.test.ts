@@ -118,7 +118,7 @@ describe('migración v1 → v2', () => {
       ] };
     };
     const res = await client.migrateV1ToV2({
-      spreadsheetId: 's', tenantId: 'tenant-1', ordersValues: [], historyValues: [], dryRun: true, now: NOW,
+      spreadsheetId: 's', tenantId: 'tenant-1', dryRun: true, now: NOW,
     });
     expect(res.dryRun).toBe(true);
     expect(res.ok).toBe(true);

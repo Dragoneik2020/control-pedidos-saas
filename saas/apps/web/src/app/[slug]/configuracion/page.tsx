@@ -24,6 +24,19 @@ const DRIVE_NOTICE: Record<string, { text: string; ok: boolean }> = {
     text: 'La hoja sigue con problemas después de repararla. Revisa que tengas permisos sobre el archivo.',
     ok: false,
   },
+  'hoja-vinculada': { text: 'Hoja existente vinculada correctamente.', ok: true },
+  'hoja-migrada': {
+    text: 'Hoja migrada a la versión nueva. Se creó una copia de respaldo en tu Drive antes de cualquier cambio.',
+    ok: true,
+  },
+  'hoja-needs-repair': {
+    text: 'La hoja quedó vinculada pero tiene problemas de estructura. Revísala y pulsa "Reparar hoja".',
+    ok: false,
+  },
+  'vinculada-error': {
+    text: 'No se pudo vincular la hoja. Revisa el enlace, que sea de tu cuenta conectada y que no tengas otra hoja ya vinculada.',
+    ok: false,
+  },
   desconectado: { text: 'Cuenta de Google desconectada.', ok: true },
   cancelado: { text: 'Cancelaste la conexión con Google.', ok: false },
   error: { text: 'No se pudo completar la conexión con Google. Inténtalo de nuevo.', ok: false },
@@ -93,6 +106,30 @@ export default async function ConfiguracionPage({
     await sheetAction('repair');
   }
 
+  async function attachSheet(formData: FormData): Promise<void> {
+    'use server';
+    const cookieHeader = (await cookies()).toString();
+    const spreadsheetId = String(formData.get('spreadsheetId') ?? '').trim();
+    const pagados = String(formData.get('pagados') ?? '').trim();
+    const res = await fetch(`${INTERNAL_API}/api/v1/tenants/${tenant.id}/drive/sheets/attach`, {
+      method: 'POST',
+      headers: { cookie: cookieHeader, 'content-type': 'application/json' },
+      body: JSON.stringify({ spreadsheetId, ...(pagados ? { pagadosMap: pagados } : {}) }),
+      cache: 'no-store',
+    });
+    const data = res.ok
+      ? ((await res.json()) as { ok?: boolean; migrated?: boolean })
+      : null;
+    const key = !res.ok
+      ? 'vinculada-error'
+      : data?.migrated
+        ? 'hoja-migrada'
+        : data?.ok
+          ? 'hoja-vinculada'
+          : 'hoja-needs-repair';
+    redirect(`/${slug}/configuracion?drive=${key}`);
+  }
+
   return (
     <>
       <p className="eyebrow">Configuración</p>
@@ -137,11 +174,36 @@ export default async function ConfiguracionPage({
                   </div>
                 </>
               ) : (
-                <form action={createSheet}>
-                  <button className="button button-primary" type="submit">
-                    Crear hoja de pedidos
-                  </button>
-                </form>
+                <>
+                  <form action={createSheet}>
+                    <button className="button button-primary" type="submit">
+                      Crear hoja de pedidos
+                    </button>
+                  </form>
+                  <form action={attachSheet} className="attach-form">
+                    <div className="field">
+                      <label htmlFor="spreadsheetId">¿Ya tienes una hoja? Vincúlala</label>
+                      <input
+                        id="spreadsheetId"
+                        name="spreadsheetId"
+                        placeholder="https://docs.google.com/spreadsheets/d/… o el ID"
+                        required
+                      />
+                      <p className="field-hint">
+                        Si es de la app antigua, se migra automáticamente. Antes de escribir nada se crea una copia de
+                        respaldo en tu Drive.
+                      </p>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="pagados">Pedidos ya pagados (opcional)</label>
+                      <input id="pagados" name="pagados" placeholder="PED-001, PED-002…" />
+                      <p className="field-hint">Pega los IDs pagados exportados de la app antigua para conservarlos.</p>
+                    </div>
+                    <button className="button button-ghost" type="submit">
+                      Vincular hoja existente
+                    </button>
+                  </form>
+                </>
               )}
               <form action={`${PUBLIC_API}/api/v1/auth/logout`} method="post">
                 <button className="button button-ghost" type="submit">
