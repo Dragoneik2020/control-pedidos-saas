@@ -4,7 +4,8 @@
 
 - Una **sesión de WhatsApp por negocio** (tenant) dentro de la instancia
   OpenWA del SaaS. El nombre real de la sesión lo genera el backend
-  (`t_<tenantShortId>_<random>`), nunca el usuario.
+  (`t-<tenantShortId>-<random>`; OpenWA solo acepta nombres alfanuméricos
+  con guiones), nunca el usuario.
 - El navegador **solo habla con nuestra API**; la URL, la API Key y el nombre
   real de la sesión de OpenWA no salen del backend.
 - Los envíos **no se hacen en la petición HTTP**: se encolan en `wa_outbox` y

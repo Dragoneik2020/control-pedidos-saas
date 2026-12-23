@@ -177,7 +177,7 @@ Reglas de validación principales:
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
 | `GET` | `/tenants/:tenantId/whatsapp/sessions` | miembro | Sesiones del tenant: `{ id, status, phoneE164, lastError, lastSeenAt, connectedAt, qrExpiresAt, createdAt }`. Nunca expone el nombre interno `providerSessionName`. |
-| `POST` | `/tenants/:tenantId/whatsapp/sessions` | `owner`, `admin` | Crea/reutiliza la sesión en OpenWA (`name` interno `t_<id8>_<random>`), aplica `max_wa_sessions` y devuelve estado + QR vigente. |
+| `POST` | `/tenants/:tenantId/whatsapp/sessions` | `owner`, `admin` | Crea/reutiliza la sesión en OpenWA (`name` interno `t-<id8>-<random>`, solo alfanumérico y guiones), aplica `max_wa_sessions` y devuelve estado + QR vigente. |
 | `GET` | `/tenants/:tenantId/whatsapp/sessions/:sid/qr` | `owner`, `admin` | Estado + QR vigente: `{ sessionId, connected, status, phone, qrCode, qrExpiresAt }` (`qrCode` es data URL de OpenWA). Poll cada 4 s; si la sesión remota no existe la marca `disconnected`. |
 | `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/reconnect` | `owner`, `admin` | Reinicia el flujo de QR (`stop` si hace falta, `start` y nuevo QR). |
 | `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/logout` | `owner`, `admin` | Cierra sesión en WhatsApp (`logout` remoto tolerante) y marca `disconnected`. |

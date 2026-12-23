@@ -711,7 +711,8 @@ export class WhatsappService {
 
 function sessionName(tenant: Tenant): string {
   // Nombre interno aleatorio: el usuario nunca lo ve ni lo elige.
-  return `t_${tenant.id.slice(0, 8)}_${randomBytes(3).toString('hex')}`;
+  // OpenWA solo acepta nombres alfanuméricos con guiones (nada de guiones bajos).
+  return `t-${tenant.id.slice(0, 8)}-${randomBytes(3).toString('hex')}`;
 }
 
 function parseDate(raw: string | undefined | null): Date | null {

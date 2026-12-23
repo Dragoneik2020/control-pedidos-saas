@@ -162,7 +162,7 @@ create table wa_sessions (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references tenants(id) on delete cascade,
   provider text not null default 'openwa',
-  provider_session_name text not null unique, -- p.ej. t_<tenantId corto>_<rand>
+  provider_session_name text not null unique, -- p.ej. t-<tenantId corto>-<rand> (solo alfanumérico y guiones)
   label text,
   status text not null default 'creating'
     check (status in ('creating','awaiting_qr','connected','disconnected','error','suspended')),
