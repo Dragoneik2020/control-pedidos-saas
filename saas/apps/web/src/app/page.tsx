@@ -247,7 +247,9 @@ export default async function HomePage({
 
       <footer className="wrap footer">
         <div className="footer-row">
-          <span>pedidos.rincon-z.cl</span>
+          <span>
+            pedidos.rincon-z.cl · <Link href="/terminos">Términos del servicio</Link>
+          </span>
           <span>
             Estado del servicio: <Link href="/api/v1/healthz">/api/v1/healthz</Link>
           </span>

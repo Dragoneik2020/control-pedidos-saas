@@ -13,12 +13,15 @@
   },
   "dependencies": {
     "@pedidos/shared": "*",
+    "@pedidos/whatsapp": "*",
+    "@prisma/client": "6.19.3",
     "bullmq": "5.81.6",
     "ioredis": "5.11.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "prisma": "6.19.3",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vitest": "3.2.7"

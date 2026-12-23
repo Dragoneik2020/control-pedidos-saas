@@ -15,7 +15,13 @@ import type { OrderRecord } from '@pedidos/google-drive';
 import { changeStatusSchema, createOrderSchema, markPaidSchema, updateOrderSchema } from '@pedidos/shared';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { OrdersService, type AgendaDay, type OrderScope, type OrdersListResult } from './orders.service';
+import {
+  OrdersService,
+  type AgendaDay,
+  type OrderDetail,
+  type OrderScope,
+  type OrdersListResult,
+} from './orders.service';
 
 @Controller('tenants/:tenantId')
 @UseGuards(AuthGuard)
@@ -64,7 +70,7 @@ export class OrdersController {
     @CurrentUser() user: User,
     @Param('tenantId') tenantId: string,
     @Param('orderId') orderId: string,
-  ): Promise<OrderRecord> {
+  ): Promise<OrderDetail> {
     return this.orders.getOne(user.id, tenantId, orderId);
   }
 

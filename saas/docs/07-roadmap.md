@@ -95,24 +95,24 @@ Sheets; otro usuario no puede ver ni tocar esos datos.
 **Objetivo:** conectar la sesión del negocio con QR y enviar mensajes
 automáticos por estado desde la cola.
 
-- [ ] `T-201` `packages/whatsapp`: interfaz `WhatsAppProvider`, adaptador
+- [x] `T-201` `packages/whatsapp`: interfaz `WhatsAppProvider`, adaptador
       `OpenWAProvider`, errores tipados, timeouts.
-- [ ] `T-202` Tablas `wa_sessions`, `wa_outbox`, `webhook_events` (Prisma).
-- [ ] `T-203` Endpoints de sesiones: crear, QR (poll), reconnect, logout,
+- [x] `T-202` Tablas `wa_sessions`, `wa_outbox`, `webhook_events` (Prisma).
+- [x] `T-203` Endpoints de sesiones: crear, QR (poll), reconnect, logout,
       eliminar, test-message, outbox (listar/reintentar).
-- [ ] `T-204` Webhook OpenWA firmado e idempotente (estado de sesión; mensajes
+- [x] `T-204` Webhook OpenWA firmado e idempotente (estado de sesión; mensajes
       entrantes básicos).
-- [ ] `T-205` `apps/worker` con BullMQ: procesar `wa-outbox`, backoff,
+- [x] `T-205` `apps/worker` con BullMQ: procesar `wa-outbox`, backoff,
       recuperación de jobs colgados, límite de tasa por sesión y por plan.
-- [ ] `T-206` Encolado desde pedidos: evento `nuevo` al crear y evento de
+- [x] `T-206` Encolado desde pedidos: evento `nuevo` al crear y evento de
       estado al cambiar; render de plantillas con variables; no duplicar.
-- [ ] `T-207` UI de WhatsApp en configuración: modal QR con expiración y
+- [x] `T-207` UI de WhatsApp en configuración: modal QR con expiración y
       refresco, estado de sesión, bandeja de mensajes fallidos con reintento.
-- [ ] `T-208` Norma de teléfono por país del tenant, plantillas por defecto y
+- [x] `T-208` Norma de teléfono por país del tenant, plantillas por defecto y
       estados de mensaje visibles en el pedido.
-- [ ] `T-209` Observabilidad: métricas de cola, sesiones conectadas, tasa de
+- [x] `T-209` Observabilidad: métricas de cola, sesiones conectadas, tasa de
       error; alertas básicas.
-- [ ] `T-210` Términos de servicio con aviso de riesgo de WhatsApp no oficial.
+- [x] `T-210` Términos de servicio con aviso de riesgo de WhatsApp no oficial.
 
 **Criterio de salida:** dos negocios distintos conectan su propio número con
 QR y reciben sus mensajes sin cruzarse; si OpenWA se cae, los mensajes quedan

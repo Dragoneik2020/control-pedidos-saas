@@ -9,6 +9,7 @@ import { getConfig } from './config';
 async function bootstrap(): Promise<void> {
   const config = getConfig();
   const app = await NestFactory.create(AppModule, {
+    rawBody: true,
     logger: ['error', 'warn', 'log'],
   });
   app.setGlobalPrefix('api/v1');

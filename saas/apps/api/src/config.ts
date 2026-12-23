@@ -24,6 +24,10 @@ export const envSchema = z.object({
   OPENWA_API_KEY: z.string().default(''),
   OPENWA_WEBHOOK_SECRET: z.string().default(''),
   OPENWA_CHAT_ID_FORMAT: z.string().default('{phone}@c.us'),
+  /** Nombre de la cola BullMQ de mensajes WhatsApp (la consume apps/worker). */
+  WA_OUTBOX_QUEUE: z.string().min(1).default('wa-outbox'),
+  /** Token opcional para exponer GET /metrics; sin token en producción la ruta responde 404. */
+  METRICS_TOKEN: z.string().default(''),
   API_INTERNAL_URL: z.string().default('http://localhost:3001'),
   SENTRY_DSN: z.string().default(''),
   /** Días de prueba gratuita al crear un negocio. */

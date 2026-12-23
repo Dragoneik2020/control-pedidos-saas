@@ -1789,3 +1789,183 @@ button.button-ghost {
     text-align: center;
   }
 }
+
+/* WhatsApp del negocio (T-207) */
+.wa-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.2rem;
+}
+
+.wa-card-head h2 {
+  margin: 0;
+}
+
+.wa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.wa-test-form {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
+.wa-outbox {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.wa-outbox h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.wa-outbox-list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-outbox-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.7rem 0.8rem;
+}
+
+.wa-outbox-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.wa-outbox-item .button {
+  margin-top: 0.5rem;
+}
+
+.wa-terms {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+
+.wa-terms a {
+  color: var(--accent);
+}
+
+/* Modal de vinculación QR */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(5, 8, 15, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.modal-card {
+  width: min(100%, 440px);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  padding: 1.4rem;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.modal-close {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wa-qr-steps {
+  margin: 1rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.modal-actions {
+  justify-content: flex-end;
+  margin-top: 1.2rem;
+}
+
+/* Estado de avisos WhatsApp en el detalle del pedido (T-208) */
+.order-messages {
+  margin-top: 1.2rem;
+}
+
+.order-message-list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.8rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-message-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.7rem 0.8rem;
+}
+
+.order-message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+/* Términos del servicio (T-210) */
+.terms-page {
+  flex: 1;
+  width: 100%;
+  padding-block: 2.6rem 3rem;
+}
+
+.terms-card {
+  margin-top: 1.2rem;
+  max-width: 760px;
+}
+
+.terms-card p {
+  line-height: 1.55;
+}
+
+.terms-card a {
+  color: var(--accent);
+}

@@ -2,6 +2,7 @@ import { ERROR_CODES } from '@pedidos/shared';
 import {
   WhatsAppError,
   mapWhatsAppError,
+  type OpenWASessionInfo,
   type QrInfo,
   type SessionStatus,
   type WaSessionStatus,
@@ -23,6 +24,8 @@ export interface OpenWAPaths {
   create: string;
   status: string;
   qr: string;
+  start: string;
+  stop: string;
   logout: string;
   delete: string;
   send: string;
@@ -33,6 +36,8 @@ export const DEFAULT_OPENWA_PATHS: OpenWAPaths = {
   create: '/api/sessions',
   status: '/api/sessions/{id}',
   qr: '/api/sessions/{id}/qr',
+  start: '/api/sessions/{id}/start',
+  stop: '/api/sessions/{id}/stop',
   logout: '/api/sessions/{id}/logout',
   delete: '/api/sessions/{id}',
   send: '/api/sessions/{id}/messages/send-text',
@@ -43,10 +48,10 @@ const DEFAULT_CHAT_ID_FORMAT = '{phone}@c.us';
 function normalizeStatus(raw: unknown): WaSessionStatus {
   const s = String(raw ?? '').trim().toLowerCase();
   if (['connected', 'ready', 'open', 'authenticated', 'online'].includes(s)) return 'connected';
-  if (['awaiting_qr', 'awaitingqr', 'qr', 'pairing', 'waiting_qr', 'scan_qr', 'pending'].includes(s)) return 'awaiting_qr';
-  if (['disconnected', 'closed', 'close', 'logged_out', 'logout', 'offline'].includes(s)) return 'disconnected';
-  if (['error', 'failed', 'failure'].includes(s)) return 'error';
-  if (['creating', 'starting', 'initializing', 'initializing_session'].includes(s)) return 'creating';
+  if (['awaiting_qr', 'awaitingqr', 'qr_ready', 'qr', 'pairing', 'waiting_qr', 'scan_qr', 'pending'].includes(s)) return 'awaiting_qr';
+  if (['disconnected', 'closed', 'close', 'logged_out', 'logout', 'offline', 'stopped', 'stop'].includes(s)) return 'disconnected';
+  if (['error', 'failed', 'failure', 'action_required'].includes(s)) return 'error';
+  if (['creating', 'created', 'starting', 'initializing', 'initializing_session', 'authenticating'].includes(s)) return 'creating';
   return 'disconnected';
 }
 
@@ -60,11 +65,15 @@ function firstString(...values: unknown[]): string | undefined {
 function extractQrImage(data: Record<string, unknown>): string | undefined {
   const nested = (data.data && typeof data.data === 'object' ? data.data : {}) as Record<string, unknown>;
   const qrObj = (data.qr && typeof data.qr === 'object' ? data.qr : {}) as Record<string, unknown>;
+  const rawQrCode = typeof data.qrCode === 'string' ? data.qrCode : undefined;
+  const qrCodeAsImage =
+    rawQrCode && (rawQrCode.startsWith('data:image') || rawQrCode.length > 100) ? rawQrCode : undefined;
   return firstString(
     data.qrImage,
     data.qrBase64,
     data.qrCodeBase64,
     data.base64,
+    qrCodeAsImage,
     typeof data.qr === 'string' ? data.qr : undefined,
     qrObj.imageBase64,
     qrObj.base64,
@@ -161,9 +170,31 @@ export class OpenWAProvider implements WhatsAppProvider {
     return parsed === undefined ? {} : { data: parsed };
   }
 
-  /** Diagnóstico Fase 0: lista sesiones existentes (GET /api/sessions). */
-  async listSessions(): Promise<unknown> {
-    return this.request('GET', this.paths.list);
+  /** Lista sesiones existentes (GET /api/sessions). */
+  async listSessions(): Promise<OpenWASessionInfo[]> {
+    const res = await this.request('GET', this.paths.list);
+    const raw = Array.isArray(res) ? res : res.data ?? res.sessions;
+    if (!Array.isArray(raw)) return [];
+    const out: OpenWASessionInfo[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const s = item as Record<string, unknown>;
+      const id = firstString(s.id, s.sessionId, s.name);
+      const name = firstString(s.name, s.sessionName, s.id);
+      if (!id || !name) continue;
+      const phoneE164 = firstString(s.phone, s.phoneNumber, s.phoneE164);
+      const lastError = firstString(s.lastError, s.error);
+      const connectedAt = firstString(s.connectedAt);
+      out.push({
+        id,
+        name,
+        status: normalizeStatus(s.status ?? s.state),
+        ...(phoneE164 ? { phoneE164 } : {}),
+        ...(lastError ? { lastError } : {}),
+        ...(connectedAt ? { connectedAt } : {}),
+      });
+    }
+    return out;
   }
 
   async createSession(input: { name: string }): Promise<{ providerSessionId: string }> {
@@ -180,9 +211,11 @@ export class OpenWAProvider implements WhatsAppProvider {
     const res = await this.request('GET', this.paths.qr, { id: providerSessionId });
     const nested = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>;
     const qrObj = (res.qr && typeof res.qr === 'object' ? res.qr : {}) as Record<string, unknown>;
-    const status = normalizeStatus(res.status ?? res.state ?? nested.status ?? nested.state);
+    const rawStatus = res.status ?? res.state ?? nested.status ?? nested.state;
     const imageBase64 = extractQrImage(res);
     const code = extractQrCode(res);
+    const hasQr = Boolean(imageBase64 || code);
+    const status = rawStatus ? normalizeStatus(rawStatus) : hasQr ? 'awaiting_qr' : 'disconnected';
     const expiresAt = firstString(res.expiresAt, res.qrExpiresAt, nested.expiresAt, qrObj.expiresAt);
     const phoneE164 = firstString(res.phone, res.phoneNumber, res.phoneE164, nested.phone, nested.phoneE164);
     return {
@@ -201,6 +234,14 @@ export class OpenWAProvider implements WhatsAppProvider {
     const phoneE164 = firstString(res.phone, res.phoneNumber, res.phoneE164, nested.phone, nested.phoneE164);
     const lastError = firstString(res.lastError, res.error, nested.lastError);
     return { status, ...(phoneE164 ? { phoneE164 } : {}), ...(lastError ? { lastError } : {}) };
+  }
+
+  async start(providerSessionId: string): Promise<void> {
+    await this.request('POST', this.paths.start, { id: providerSessionId });
+  }
+
+  async stop(providerSessionId: string): Promise<void> {
+    await this.request('POST', this.paths.stop, { id: providerSessionId });
   }
 
   async logout(providerSessionId: string): Promise<void> {

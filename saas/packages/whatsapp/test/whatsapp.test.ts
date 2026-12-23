@@ -51,4 +51,29 @@ describe('OpenWAProvider', () => {
     expect(info.qr?.imageBase64).toContain('base64');
     expect(info.qr?.expiresAt).toBe('2026-12-20T12:00:00Z');
   });
+
+  it('interpreta el contrato real de OpenWA (qrCode data URL, qr_ready, initializing)', async () => {
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.endsWith('/qr')) {
+        return jsonResponse({ qrCode: 'data:image/png;base64,BBB', status: 'qr_ready' });
+      }
+      return jsonResponse([
+        { id: 's1', name: 'tenant-x', status: 'initializing', phone: '56911111111' },
+        { id: 's2', name: 'tenant-y', status: 'ready', phone: '56922222222' },
+      ]);
+    });
+    const provider = new OpenWAProvider({
+      baseUrl: 'https://openwa.example',
+      apiKey: 'k',
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    const sessions = await provider.listSessions();
+    expect(sessions).toEqual([
+      { id: 's1', name: 'tenant-x', status: 'creating', phoneE164: '56911111111' },
+      { id: 's2', name: 'tenant-y', status: 'connected', phoneE164: '56922222222' },
+    ]);
+    const info = await provider.getQr('s1');
+    expect(info.status).toBe('awaiting_qr');
+    expect(info.qr?.imageBase64).toBe('data:image/png;base64,BBB');
+  });
 });

@@ -18,10 +18,22 @@ export interface SessionStatus {
   lastError?: string;
 }
 
+export interface OpenWASessionInfo {
+  id: string;
+  name: string;
+  status: WaSessionStatus;
+  phoneE164?: string;
+  lastError?: string;
+  connectedAt?: string;
+}
+
 export interface WhatsAppProvider {
+  listSessions(): Promise<OpenWASessionInfo[]>;
   createSession(input: { name: string }): Promise<{ providerSessionId: string }>;
   getQr(providerSessionId: string): Promise<QrInfo>;
   getStatus(providerSessionId: string): Promise<SessionStatus>;
+  start(providerSessionId: string): Promise<void>;
+  stop(providerSessionId: string): Promise<void>;
   logout(providerSessionId: string): Promise<void>;
   deleteSession(providerSessionId: string): Promise<void>;
   sendText(

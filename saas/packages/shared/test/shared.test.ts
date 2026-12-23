@@ -123,3 +123,24 @@ describe('plantillas de WhatsApp', () => {
     expect(out).toBe('Entrega: a confirmar');
   });
 });
+
+describe('normalizePhoneE164', () => {
+  it('antepone el prefijo del país a un móvil local de 9 dígitos', () => {
+    expect(normalizePhoneE164('9 1234 5678', 'CL')).toBe('+56912345678');
+  });
+
+  it('quita el 0 inicial local antes de aplicar el prefijo', () => {
+    expect(normalizePhoneE164('0912345678', 'CL')).toBe('+56912345678');
+  });
+
+  it('respeta un número que ya trae el prefijo del país', () => {
+    expect(normalizePhoneE164('+56 9 1234 5678', 'CL')).toBe('+56912345678');
+    expect(normalizePhoneE164('+51 987 654 321', 'PE')).toBe('+51987654321');
+  });
+
+  it('devuelve null si no hay dígitos o el número es inválido', () => {
+    expect(normalizePhoneE164('', 'CL')).toBeNull();
+    expect(normalizePhoneE164('abc', 'CL')).toBeNull();
+    expect(normalizePhoneE164('123', 'CL')).toBeNull();
+  });
+});

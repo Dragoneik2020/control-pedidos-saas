@@ -35,6 +35,20 @@ export interface AgendaDay {
   orders: OrderRecord[];
 }
 
+/** Último estado de un aviso WhatsApp del pedido (visible en su detalle). */
+export interface OrderMessageStatus {
+  id: string;
+  event: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export type OrderDetail = OrderRecord & { whatsappMessages: OrderMessageStatus[] };
+
 interface LocatedOrder {
   order: OrderRecord;
   location: OrderRecord['location'];
@@ -121,7 +135,8 @@ export class OrdersService {
     await client.appendOrder({ spreadsheetId, row, order, nextOrderSeq: seq + 1 });
     const created: OrderRecord = { ...order, location: 'pedidos', sheetRow: row };
     await this.usage.recordOrder(tenantId);
-    await this.notifications.enqueueForOrder(tenantId, created, 'nuevo');
+    const event = input.status === 'Pendiente' ? 'nuevo' : input.status;
+    await this.notifications.enqueueForOrder(tenantId, created, event);
     return created;
   }
 
@@ -158,7 +173,7 @@ export class OrdersService {
       finalRow = toRow;
     }
     const result: OrderRecord = { ...updated, location: target, sheetRow: finalRow };
-    if (input.status !== 'Pendiente') {
+    if (input.status !== found.order.status && input.status !== 'Pendiente') {
       await this.notifications.enqueueForOrder(tenantId, result, input.status);
     }
     return result;
@@ -180,14 +195,41 @@ export class OrdersService {
     return { ...found.order, paid: input.paid };
   }
 
-  /** Detalle de un pedido por ID. */
-  async getOne(userId: string, tenantId: string, orderId: string): Promise<OrderRecord> {
+  /** Detalle de un pedido por ID, con el estado de sus avisos de WhatsApp. */
+  async getOne(userId: string, tenantId: string, orderId: string): Promise<OrderDetail> {
     await this.requireAccess(userId, tenantId);
     const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
     const state = await client.readState(spreadsheetId, { tenantId });
     const found = findOrder(state.orders, state.history, orderId);
     if (!found) throw new NotFoundException('Pedido no encontrado.');
-    return found.order;
+    const rows = await this.prisma.waOutbox.findMany({
+      where: { tenantId, orderId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      select: {
+        id: true,
+        event: true,
+        status: true,
+        attempts: true,
+        maxAttempts: true,
+        lastError: true,
+        createdAt: true,
+        sentAt: true,
+      },
+    });
+    return {
+      ...found.order,
+      whatsappMessages: rows.map((row) => ({
+        id: row.id,
+        event: row.event,
+        status: row.status,
+        attempts: row.attempts,
+        maxAttempts: row.maxAttempts,
+        lastError: row.lastError,
+        createdAt: row.createdAt.toISOString(),
+        sentAt: row.sentAt?.toISOString() ?? null,
+      })),
+    };
   }
 
   /** Edita campos del pedido (no el estado; para eso está changeStatus). */

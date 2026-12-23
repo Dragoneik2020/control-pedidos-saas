@@ -77,7 +77,7 @@ export default async function TenantLayout({
       <footer className="wrap footer">
         <div className="footer-row">
           <span>
-            {tenant.name} · {tenant.plan.name}
+            {tenant.name} · {tenant.plan.name} · <Link href="/terminos">Términos del servicio</Link>
           </span>
           <span>
             Estado del servicio: <Link href="/api/v1/healthz">/api/v1/healthz</Link>

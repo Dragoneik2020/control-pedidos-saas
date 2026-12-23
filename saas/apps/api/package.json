@@ -23,6 +23,7 @@
     "@pedidos/shared": "*",
     "@pedidos/whatsapp": "*",
     "@prisma/client": "6.19.3",
+    "bullmq": "5.81.6",
     "cookie-parser": "1.4.7",
     "ioredis": "5.11.1",
     "reflect-metadata": "0.2.2",

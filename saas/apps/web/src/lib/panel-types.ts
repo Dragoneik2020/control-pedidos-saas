@@ -18,6 +18,17 @@ export interface DriveStatus {
   sheet: { spreadsheetId: string; schemaVersion: number; status: string } | null;
 }
 
+export interface OrderMessageStatus {
+  id: string;
+  event: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
 export interface OrderItem {
   id: string;
   client: string;
@@ -33,6 +44,8 @@ export interface OrderItem {
   paid: boolean;
   location: string;
   sheetRow: number;
+  /** Estado de los últimos avisos de WhatsApp del pedido (solo en el detalle). */
+  whatsappMessages?: OrderMessageStatus[];
 }
 
 export interface OrdersListResult {

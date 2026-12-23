@@ -205,7 +205,7 @@ export default async function ConfiguracionPage({
           </section>
         )}
 
-        <WhatsappCard tenantId={tenant.id} />
+        <WhatsappCard tenantId={tenant.id} canManage={canManage} isOwner={isOwner} />
 
         {templatesRes.ok ? (
           <WhatsappTemplatesCard tenantId={tenant.id} templates={templatesRes.data ?? []} />

@@ -88,7 +88,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
       <footer className="wrap footer">
         <div className="footer-row">
-          <span>Panel SaaS · administración de la plataforma</span>
+          <span>
+            Panel SaaS · administración de la plataforma · <Link href="/terminos">Términos del servicio</Link>
+          </span>
           <span>
             Estado del servicio: <Link href="/api/v1/healthz">/api/v1/healthz</Link>
           </span>

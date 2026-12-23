@@ -12,23 +12,33 @@
 - Todo OpenWA vive detrás de la interfaz `WhatsAppProvider` para poder cambiar
   a WhatsApp Cloud API oficial (Meta) sin tocar pedidos.
 
-> **Estado de conocimiento:** en la app actual solo está verificado el uso de
-> `GET /api/sessions` (listar) y `POST /api/sessions/{id}/messages/send-text`
-> con cabecera `X-API-Key`. Los endpoints de crear sesión, obtener QR, estado,
-> logout y webhooks **deben confirmarse en la Fase 0** contra la versión real
-> de OpenWA desplegada (ver §7).
+> **Contrato verificado contra la instancia real** (sonda del 2026-12-22):
+> `GET /api/sessions` devuelve `[{ id, name, status, phone, pushName,
+> connectedAt, lastActive, createdAt, updatedAt, lastError, restriction,
+> engineLoaded }]`; `GET /api/sessions/{id}/qr` devuelve
+> `{ qrCode: "data:image/...", status }`; `POST /api/sessions` crea,
+> `POST /api/sessions/{id}/start|stop|logout` controlan la sesión y
+> `POST /api/sessions/{id}/messages/send-text` envía. Los webhooks usan
+> `X-OpenWA-Signature: sha256=<hex>` (HMAC-SHA256 del cuerpo crudo),
+> `X-OpenWA-Event` y `X-OpenWA-Idempotency-Key`, con cuerpo
+> `{ event, timestamp, sessionId, idempotencyKey, deliveryId, data }`.
+> `OpenWAProvider` traduce los estados (`ready`→`connected`,
+> `initializing`→`creating`, `qr_ready`→`awaiting_qr`, `failed`→`error`).
 
 ## 2. Interfaz `WhatsAppProvider`
 
 ```ts
 export interface WhatsAppProvider {
+  listSessions(): Promise<OpenWASessionInfo[]>;
   createSession(input: { name: string }): Promise<{ providerSessionId: string }>;
   getQr(providerSessionId: string): Promise<{
-    status: 'awaiting_qr' | 'connected' | 'disconnected' | 'error';
-    qr?: { imageBase64?: string; code?: string; expiresAt?: Date };
+    status: 'creating' | 'awaiting_qr' | 'connected' | 'disconnected' | 'error';
+    qr?: { imageBase64?: string; code?: string; expiresAt?: string };
     phoneE164?: string;
   }>;
   getStatus(providerSessionId: string): Promise<SessionStatus>;
+  start(providerSessionId: string): Promise<void>;
+  stop(providerSessionId: string): Promise<void>;
   logout(providerSessionId: string): Promise<void>;
   deleteSession(providerSessionId: string): Promise<void>;
   sendText(providerSessionId: string, toE164: string, text: string): Promise<{
@@ -90,8 +100,9 @@ Al crear un pedido (evento `nuevo`) o cambiar de estado (evento = estado
 nuevo) con teléfono presente y plantilla habilitada, la API inserta en
 `wa_outbox`:
 
-- `idempotency_key` = `<tenantId>:<orderId>:<event>:<orderVersion>` para no
-  duplicar si se reintenta la petición.
+- `idempotency_key` = `<tenantId>:<orderId>:<event>:<status>` para no
+  duplicar si se reintenta la petición (evento `nuevo` si se crea en
+  `Pendiente`; si no, el estado inicial).
 - `body` ya renderizado con las variables (`{cliente}`, `{id}`, `{producto}`,
   `{cantidad}`, `{total}`, `{entrega}`).
 - `to_phone_e164` normalizado (limpiar no dígitos; aplicar prefijo país del
@@ -103,10 +114,13 @@ nuevo) con teléfono presente y plantilla habilitada, la API inserta en
 - Antes de enviar: comprobar estado de sesión (`connected`); si no, dejar
   `pending` con `next_attempt_at` y no gastar intentos (o marcar `cancelled`
   tras N horas).
-- Límite de tasa por sesión (p. ej. 1 mensaje/segundo y ráfagas cortas) y por
-  tenant/día; respetar límites del plan (`max_wa_messages_month`).
-- Reintentos con backoff exponencial + jitter (1m, 5m, 15m, 1h, 4h) hasta
-  `max_attempts`; luego `dead` y visible en el panel para reintento manual.
+- Límite de tasa por sesión (un envío cada `WA_SEND_INTERVAL_MS`, 1,2 s por
+  defecto, con candado `SET NX PX` en Redis) y cuota mensual del plan
+  (`max_wa_messages_month` en `usage_counters`).
+- Reintentos con backoff + jitter (1m, 5m, 15m, 1h, 4h) hasta `max_attempts`;
+  luego `dead` y visible en el panel para reintento manual. Los mensajes
+  `pending` sin sesión se reprograman cada minuto sin gastar intentos y se
+  cancelan a los 7 días; los de negocios `suspended`/`canceled` se cancelan.
 - Registrar `provider_message_id`, `sent_at`, `attempts`, `last_error`.
 - Incrementar `usage_counters.wa_messages_sent` solo al enviar con éxito.
 - Idempotencia frente a caídas: marcar `processing` con `locked_at`; si el
@@ -114,12 +128,15 @@ nuevo) con teléfono presente y plantilla habilitada, la API inserta en
 
 ### 5.3 Webhooks entrantes de OpenWA
 
-- Verificar firma/secreto (`X-OpenWA-Signature` o secreto compartido; definir
-  según lo que soporte OpenWA; si no hay firma, usar token secreto en la URL
-  + IP allowlist de red interna y documentar el riesgo).
-- Idempotencia con `webhook_events(provider, event_id)`.
-- Eventos esperados: `session.status` (connected/disconnected/error),
-  `message.received` (opcional en MVP; útil para respuestas o "baja").
+- `POST /api/v1/internal/webhooks/openwa` verifica `X-OpenWA-Signature:
+  sha256=<hex>` con HMAC-SHA256 del cuerpo crudo (`rawBody: true` en Nest) y
+  `OPENWA_WEBHOOK_SECRET`; en producción sin secreto responde `401`.
+- Idempotencia con `webhook_events(provider, event_id)` usando
+  `idempotencyKey`/`X-OpenWA-Idempotency-Key`; si un evento quedó sin
+  `processedAt` se reprocesa.
+- Eventos: `session.status` / `session.disconnected` actualizan
+  `wa_sessions` por nombre de sesión (resolviendo `sessionId` remoto si hace
+  falta); `message.*` se registran y quedan listos para respuestas/opt-out.
 - Responder 2xx rápido; procesar en cola si es pesado.
 
 ## 6. Normas de teléfono y mensajes
@@ -142,14 +159,14 @@ nuevo) con teléfono presente y plantilla habilitada, la API inserta en
 
 Antes de construir la integración, verificar contra la instancia real:
 
-- [ ] Versión de OpenWA y documentación/OpenAPI disponible.
-- [ ] Listar sesiones: `GET /api/sessions` con `X-API-Key`.
+- [x] Versión de OpenWA y documentación/OpenAPI disponible (`/api/docs-json`).
+- [x] Listar sesiones: `GET /api/sessions` con `X-API-Key`.
 - [ ] Crear 2 sesiones distintas y confirmar que coexisten en una instancia.
-- [ ] Obtener QR de cada sesión (endpoint, formato y expiración).
+- [x] Obtener QR de cada sesión (`GET /api/sessions/{id}/qr` → `data:` URL).
 - [ ] Escanear con 2 teléfonos, confirmar estado `connected` y número.
-- [ ] Enviar texto con `POST /api/sessions/{id}/messages/send-text` y formato
-      de `chatId`.
-- [ ] Comprobar soporte de webhooks (URL, firma, eventos, reintentos).
+- [x] Enviar texto con `POST /api/sessions/{id}/messages/send-text` y formato
+      de `chatId` (`{phone}@c.us` por defecto).
+- [x] Comprobar soporte de webhooks (URL, firma HMAC, eventos, reintentos).
 - [ ] Probar reinicio del contenedor: ¿las sesiones siguen conectadas?
       (persistencia de volumen).
 - [ ] Medir CPU/RAM por sesión conectada y límites prácticos por instancia.

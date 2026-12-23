@@ -1,10 +1,9 @@
 import { Module } from '@nestjs/common';
-import { UsageModule } from '../usage/usage.module';
 import { NotificationsService } from './notifications.service';
+import { OutboxQueueService } from './outbox-queue.service';
 
 @Module({
-  imports: [UsageModule],
-  providers: [NotificationsService],
-  exports: [NotificationsService],
+  providers: [OutboxQueueService, NotificationsService],
+  exports: [OutboxQueueService, NotificationsService],
 })
 export class NotificationsModule {}

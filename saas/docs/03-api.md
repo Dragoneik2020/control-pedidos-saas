@@ -176,19 +176,30 @@ Reglas de validación principales:
 
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
-| `GET` | `/tenants/:tenantId/whatsapp/sessions` | miembro | Sesiones del tenant con estado, teléfono y última actividad. |
-| `POST` | `/tenants/:tenantId/whatsapp/sessions` | `owner`, `admin` | Crea sesión en OpenWA (`name` interno generado). Límite `max_wa_sessions`. |
-| `GET` | `/tenants/:tenantId/whatsapp/sessions/:sid/qr` | `owner`, `admin` | Estado + QR vigente (`{ status, qr: { base64?, expiresAt? } | null }`). Poll cada 3–5 s. |
-| `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/reconnect` | `owner`, `admin` | Reinicia el flujo de QR. |
-| `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/logout` | `owner`, `admin` | Cierra sesión en WhatsApp. |
-| `DELETE` | `/tenants/:tenantId/whatsapp/sessions/:sid` | `owner` | Cierra y elimina la sesión en OpenWA. |
-| `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/test-message` | `owner`, `admin` | Encola un mensaje de prueba a un número indicado. |
-| `GET` | `/tenants/:tenantId/outbox?status=&cursor=` | miembro | Últimos mensajes encolados/enviados con error y reintentos. |
-| `POST` | `/tenants/:tenantId/outbox/:id/retry` | `owner`, `admin` | Reencola un mensaje `failed`/`dead`. |
-| `POST` | `/internal/webhooks/openwa` | interno | Webhook firmado de OpenWA (estado de sesión, mensajes entrantes). No es público para usuarios. |
+| `GET` | `/tenants/:tenantId/whatsapp/sessions` | miembro | Sesiones del tenant: `{ id, status, phoneE164, lastError, lastSeenAt, connectedAt, qrExpiresAt, createdAt }`. Nunca expone el nombre interno `providerSessionName`. |
+| `POST` | `/tenants/:tenantId/whatsapp/sessions` | `owner`, `admin` | Crea/reutiliza la sesión en OpenWA (`name` interno `t_<id8>_<random>`), aplica `max_wa_sessions` y devuelve estado + QR vigente. |
+| `GET` | `/tenants/:tenantId/whatsapp/sessions/:sid/qr` | `owner`, `admin` | Estado + QR vigente: `{ sessionId, connected, status, phone, qrCode, qrExpiresAt }` (`qrCode` es data URL de OpenWA). Poll cada 4 s; si la sesión remota no existe la marca `disconnected`. |
+| `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/reconnect` | `owner`, `admin` | Reinicia el flujo de QR (`stop` si hace falta, `start` y nuevo QR). |
+| `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/logout` | `owner`, `admin` | Cierra sesión en WhatsApp (`logout` remoto tolerante) y marca `disconnected`. |
+| `DELETE` | `/tenants/:tenantId/whatsapp/sessions/:sid` | `owner` | Cierra y elimina la sesión en OpenWA, cancela pendientes y elimina la fila local. |
+| `POST` | `/tenants/:tenantId/whatsapp/sessions/:sid/test-message` | `owner`, `admin` | Encola un mensaje de prueba (`{ to, text? }`, teléfono normalizado a E.164) y lo encola en BullMQ. |
+| `GET` | `/tenants/:tenantId/whatsapp/outbox?status=&orderId=&limit=` | miembro | Últimos mensajes (`pending`, `processing`, `sent`, `failed`, `dead`, `cancelled`) con intentos, error y fechas. `limit` entre 1 y 100 (20 por defecto). |
+| `POST` | `/tenants/:tenantId/whatsapp/outbox/:id/retry` | `owner`, `admin` | Reencola un mensaje `failed`/`dead` (reinicia intentos, audita `outbox.retry`) y lo devuelve a BullMQ. |
+| `POST` | `/internal/webhooks/openwa` | interno | Webhook firmado de OpenWA. Cabeceras `X-OpenWA-Signature: sha256=<hex>` (HMAC-SHA256 del cuerpo crudo con `OPENWA_WEBHOOK_SECRET`), `X-OpenWA-Event` y `X-OpenWA-Idempotency-Key`. Sin secreto configurado en producción responde `401`. Idempotente por `webhook_events(provider, eventId)`; si un evento existe sin `processedAt` se reprocesa. |
+| Legacy | `GET /whatsapp/status`, `POST /whatsapp/session`, `POST /whatsapp/session/close` | miembro / `owner`,`admin` | Compatibilidad con el panel anterior; delegan en el mismo servicio. |
 
 La UI nunca recibe el nombre de sesión con fines de seguridad ni la URL/API
 Key de OpenWA; el backend traduce `:sid` (UUID) a la sesión real.
+
+Envío asíncrono: la API inserta en `wa_outbox` (clave idempotente
+`<tenantId>:<orderId>:<event>:<status>`) y encola el job en BullMQ
+`WA_OUTBOX_QUEUE` (por defecto `wa-outbox`) con `jobId`
+`<outboxId>-<nextAttemptAt>`. El worker (`apps/worker`) reclama el mensaje
+(`pending` → `processing`), comprueba sesión/conectividad, cuota mensual
+(`usage_counters`) y rate limit por sesión en Redis; aplica backoff
+1m/5m/15m/1h/4h hasta `max_attempts` y pasa a `dead`; cancela mensajes de
+negocios `suspended`/`canceled`; recupera `processing` colgados con barrido
+periódico.
 
 ## 8. Panel SaaS (solo `platform_admin` / `platform_support`)
 
@@ -244,4 +255,15 @@ operación que los origina (alta, invitación o webhook).
 |---|---|---|
 | `GET` | `/healthz` | `{ ok: true }` (liveness). |
 | `GET` | `/readyz` | Comprueba Postgres/Redis; 503 si algo falla. |
-| `GET` | `/metrics` | Métricas Prometheus (protegido por red interna o token). |
+| `GET` | `/metrics` | Métricas Prometheus (formato texto 0.0.4, `Cache-Control: no-store`): sesiones por estado (`pedidos_wa_sessions_total{status}`), outbox por estado (`pedidos_wa_outbox_total{status}`), negocios con sesión conectada, antigüedad del pendiente más antiguo, tasa de error (`dead`/`failed` sobre procesados), disponibilidad y jobs de la cola BullMQ. Con `METRICS_TOKEN` exige `Authorization: Bearer <token>` (401 si no coincide); sin token y en producción responde 404. |
+
+Alertas básicas del worker (T-209): sesiones `disconnected`/`error` con más de
+5 min sin actividad, mensajes `pending` > 15 min o > 100 acumulados, y tasa
+alta de `dead`/`failed` (≥ 3 en la última hora y ≥ 30 % sobre lo procesado).
+Se registran en el log del worker como `[worker][ALERTA]` y no se repiten
+mientras sigan activas.
+
+Términos del servicio: `/terminos` en la web pública explica el aviso de riesgo
+de la integración no oficial de WhatsApp (OpenWA), el uso aceptable y los
+límites de planes; se enlaza desde los pies de página y desde la tarjeta de
+WhatsApp en Configuración.
