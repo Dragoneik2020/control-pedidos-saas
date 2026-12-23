@@ -136,8 +136,9 @@ pendientes y se envían al recuperarse.
 - [x] `T-306` Prueba gratuita con vencimiento y recordatorios por correo.
       Trial de 15 días; revisión al arrancar y cada 6 h; aviso 3 días antes.
 - [x] `T-307` Pantalla de facturación del negocio (plan, uso, portal).
-- [ ] `T-308` Correos transaccionales mínimos (bienvenida, invitación, pago
-      fallido, trial por vencer).
+- [x] `T-308` Correos transaccionales mínimos (bienvenida, invitación, pago
+      fallido, trial por vencer). Plantillas en español sobre `EmailService`
+      (Resend cuando haya credenciales; modo simulado mientras no).
 - [x] `T-309` Auditoría en el panel SaaS con filtros.
 
 **Criterio de salida:** puedes dar de alta un negocio de prueba, cobrarle (en

@@ -70,11 +70,9 @@ export default async function ActivosPage({ params }: { params: Promise<{ slug: 
         </section>
       ) : (
         <div className="order-list">
-          {[...items]
-            .sort((a, b) => (a.deliveryDate ?? '9999').localeCompare(b.deliveryDate ?? '9999'))
-            .map((order) => (
-              <OrderCard key={order.id} order={order} tenantId={tenant.id} slug={slug} canDelete={canDelete} />
-            ))}
+          {items.map((order) => (
+            <OrderCard key={order.id} order={order} tenantId={tenant.id} slug={slug} canDelete={canDelete} />
+          ))}
         </div>
       )}
     </>

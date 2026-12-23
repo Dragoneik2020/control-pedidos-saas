@@ -10,6 +10,8 @@ import { Prisma } from '@prisma/client';
 import type { Plan } from '@prisma/client';
 import { hashToken } from '../auth/auth.service';
 import { getConfig } from '../config';
+import { paymentFailedEmail } from '../email/email-templates';
+import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsageService } from '../usage/usage.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
@@ -177,6 +179,7 @@ export class PlatformService {
     private readonly whatsapp: WhatsappService,
     private readonly mercadoPago: MercadoPagoService,
     private readonly usageService: UsageService,
+    private readonly email: EmailService,
   ) {}
 
   /** Métricas reales de la plataforma. */
@@ -938,9 +941,37 @@ export class PlatformService {
         eventId,
         status: updated.status,
       });
+      if (updated.status === 'past_due') {
+        await this.sendPaymentFailedEmail(sub.tenantId);
+      }
     }
 
     return { ok: true, verified: true };
+  }
+
+  /** Aviso de pago fallido al dueño del negocio; nunca hace fallar el webhook. */
+  private async sendPaymentFailedEmail(tenantId: string): Promise<void> {
+    try {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        include: {
+          memberships: {
+            where: { role: 'owner', status: 'active' },
+            include: { user: { select: { email: true } } },
+          },
+        },
+      });
+      const to = tenant?.memberships[0]?.user.email;
+      if (!tenant || !to) return;
+      const content = paymentFailedEmail({
+        businessName: tenant.name,
+        billingUrl: `${getConfig().APP_URL.replace(/\/+$/, '')}/${tenant.slug}/facturacion`,
+      });
+      const result = await this.email.send({ to, ...content });
+      if (!result.ok) this.logger.warn(`No se pudo avisar el pago fallido: ${result.error ?? 'error'}`);
+    } catch (err) {
+      this.logger.warn(`No se pudo avisar el pago fallido: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   /** Registra una auditoría para la suscripción. */

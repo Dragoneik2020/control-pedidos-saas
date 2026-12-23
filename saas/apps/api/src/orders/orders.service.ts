@@ -42,6 +42,15 @@ interface LocatedOrder {
 
 const WRITE_ROLES = ['owner', 'admin', 'operator'];
 
+/** Ordena pedidos activos por fecha de entrega (los sin fecha al final). */
+export function sortOrdersByDelivery(items: OrderRecord[]): OrderRecord[] {
+  return [...items].sort((a, b) => {
+    const da = a.deliveryDate ?? '9999-12-31';
+    const db = b.deliveryDate ?? '9999-12-31';
+    return da.localeCompare(db) || a.sheetRow - b.sheetRow;
+  });
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -56,12 +65,13 @@ export class OrdersService {
     await this.requireAccess(userId, tenantId);
     const { client, spreadsheetId } = await this.google.getSheetClient(tenantId);
     const state = await client.readState(spreadsheetId, { tenantId });
-    const items =
+    const raw =
       scope === 'history'
         ? state.history
         : scope === 'all'
           ? [...state.orders, ...state.history]
           : state.orders;
+    const items = scope === 'active' ? sortOrdersByDelivery(raw) : raw;
     return { items, issues: state.issues, nextOrderSeq: state.nextOrderSeq };
   }
 

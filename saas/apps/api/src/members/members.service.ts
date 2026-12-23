@@ -3,12 +3,15 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { getConfig } from '../config';
 import { hashToken } from '../auth/auth.service';
+import { invitationEmail } from '../email/email-templates';
+import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { resolveTenantAccess, type TenantAccess } from '../tenants/tenant-access';
 import { assertTenantWritable } from '../tenants/tenant-status';
@@ -48,7 +51,12 @@ const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class MembersService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(MembersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly email: EmailService,
+  ) {}
 
   /** Lista los miembros del negocio (cualquier miembro activo). */
   async list(userId: string, tenantId: string): Promise<MemberView[]> {
@@ -127,13 +135,32 @@ export class MembersService {
     await this.prisma.invitation.create({
       data: { tenantId, email: normalized, role, tokenHash: hashToken(token), invitedBy: actorId, expiresAt },
     });
+    const inviteUrl = `${getConfig().APP_URL.replace(/\/+$/, '')}/invitacion/${token}`;
+    await this.sendInvitationEmail(normalized, tenant.name, role, inviteUrl, expiresAt);
     return {
       kind: 'invitation',
       email: normalized,
       role,
-      inviteUrl: `${getConfig().APP_URL.replace(/\/+$/, '')}/invitacion/${token}`,
+      inviteUrl,
       expiresAt,
     };
+  }
+
+  /** Correo con el enlace de invitación; nunca hace fallar la invitación. */
+  private async sendInvitationEmail(
+    to: string,
+    businessName: string,
+    role: string,
+    inviteUrl: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    try {
+      const content = invitationEmail({ businessName, role, inviteUrl, expiresAt });
+      const result = await this.email.send({ to, ...content });
+      if (!result.ok) this.logger.warn(`No se pudo enviar la invitación: ${result.error ?? 'error'}`);
+    } catch (err) {
+      this.logger.warn(`No se pudo enviar la invitación: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   /** Datos públicos mínimos de una invitación por token. */

@@ -95,7 +95,7 @@ Crear negocio (body):
 
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
-| `GET` | `/tenants/:tenantId/orders` | miembro | Lista pedidos (activos e historial según filtros). `?scope=active|history|all&status=&q=&from=&to=&paid=&limit=&cursor=`. Sirve de caché si está fresca. |
+| `GET` | `/tenants/:tenantId/orders` | miembro | Lista pedidos (activos e historial según filtros). `?scope=active|history|all&status=&q=&from=&to=&paid=&limit=&cursor=`. Con `scope=active` devuelve los pedidos ordenados por fecha de entrega ascendente (los sin fecha al final). Sirve de caché si está fresca. |
 | `POST` | `/tenants/:tenantId/orders` | `owner`, `admin`, `operator` | Crea pedido. Requiere `Idempotency-Key`. |
 | `GET` | `/tenants/:tenantId/orders/:orderId` | miembro | Detalle del pedido + último estado de sus mensajes WhatsApp. |
 | `PATCH` | `/tenants/:tenantId/orders/:orderId` | `owner`, `admin`, `operator` | Edita campos (no estado; para estado usar el endpoint siguiente). |
@@ -217,13 +217,26 @@ Key de OpenWA; el backend traduce `:sid` (UUID) a la sesión real.
 | `POST` | `/internal/webhooks/billing` | interno | Webhook firmado del proveedor de pagos. |
 
 Prueba gratuita (T-306): al crear un negocio se fija `trial_ends_at` a
-`TRIAL_DAYS` (14 por defecto). La API revisa los trials al arrancar y cada
+`TRIAL_DAYS` (15 por defecto). La API revisa los trials al arrancar y cada
 `TRIALS_INTERVAL_HOURS`: envía un recordatorio por correo
 `TRIAL_REMINDER_DAYS` antes del vencimiento y pasa el negocio a `past_due`
 al vencer (no bloquea escrituras; `suspended`/`canceled` sí). Sin proveedor
 de correo configurado (`RESEND_API_KEY` + `MAIL_FROM`, ADR-014 abierto) los
 correos se registran en el log en modo simulado. Todo queda en `audit_log`
 (`trial.reminder_sent`, `tenant.trial_expired`, `trial.run`).
+
+Correos transaccionales (T-308), todos en texto plano y en español mediante
+`EmailService` (modo simulado si falta el proveedor):
+
+| Momento | Destinatario | Contenido |
+|---|---|---|
+| Alta de negocio (`POST /tenants`) | `owner` | Bienvenida, enlace al panel y fin del trial. |
+| Invitación a equipo (`POST .../members/invitations`) | correo invitado | Rol, enlace de aceptación y vencimiento (7 días). |
+| Webhook de pago fallido (`past_due`) | `owner` | Aviso de pago pendiente y enlace a `/<slug>/facturacion`. |
+| Trial por vencer (`TrialService`) | `owner` | Días restantes, fecha de fin y enlace a configuración. |
+
+Los fallos al enviar correo se registran en el log y nunca bloquean la
+operación que los origina (alta, invitación o webhook).
 
 ## 10. Salud y operación
 
