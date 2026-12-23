@@ -92,6 +92,16 @@ function emptyRow(): string[] {
  * Cliente de la hoja de cálculo de un negocio (esquema v2).
  * No conoce HTTP ni tenants: recibe spreadsheetId y datos ya validados.
  */
+export interface V1MigrationResult {
+  ok: boolean;
+  dryRun: boolean;
+  /** ID de la copia de respaldo creada en el Drive del negocio antes de escribir. */
+  backupId: string | null;
+  backupUrl: string | null;
+  plan: V1MigrationPlan;
+  errors: string[];
+}
+
 export class TenantSheetsClient {
   constructor(
     private readonly sheets: sheets_v4.Sheets,
@@ -589,22 +599,13 @@ export class TenantSheetsClient {
     }
   }
 
-export interface V1MigrationResult {
-  ok: boolean;
-  dryRun: boolean;
-  /** ID de la copia de respaldo creada en el Drive del negocio antes de escribir. */
-  backupId: string | null;
-  backupUrl: string | null;
-  plan: V1MigrationPlan;
-  errors: string[];
-}
 
 /**
  * Migra una hoja v1 (B..L, Pagado en PAGADOS_MAP) a v2 (M = Pagado, fechas
  * texto ISO, _meta). Crea siempre una copia de respaldo antes de escribir.
  * En dryRun solo informa el plan sin tocar la hoja ni crear la copia.
  */
-async migrateV1ToV2(
+  async migrateV1ToV2(
   input: V1MigrationInput & { dryRun?: boolean },
 ): Promise<V1MigrationResult> {
   const dryRun = Boolean(input.dryRun);
