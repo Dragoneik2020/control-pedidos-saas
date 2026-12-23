@@ -632,17 +632,16 @@ export class TenantSheetsClient {
   ];
   if (hasMeta) ranges.push(SHEET_TABS.meta + '!A:B');
 
-  let fetched: sheets_v4.Schema$BatchGetValuesResponse;
-  try {
-    fetched = await this.sheets.spreadsheets.values.batchGet({
+  const fetched = await this.sheets.spreadsheets.values
+    .batchGet({
       spreadsheetId: input.spreadsheetId,
       ranges,
       valueRenderOption: 'UNFORMATTED_VALUE',
       dateTimeRenderOption: 'SERIAL_NUMBER',
+    })
+    .catch((err: unknown) => {
+      throw mapGoogleError(err);
     });
-  } catch (err) {
-    throw mapGoogleError(err);
-  }
   const valueRanges = fetched.data.valueRanges ?? [];
   const plan = buildV1MigrationPlan({
     ...input,
