@@ -28,6 +28,7 @@ function v1History(): unknown[][] {
 
 describe('migración v1 → v2', () => {
   it('normaliza fechas seriales, ISO y DD/MM/YYYY sin corrimiento', () => {
+    expect(normalizeV1Date(46377)).toBe('2026-12-21');
     expect(normalizeV1Date(46378)).toBe('2026-12-22');
     expect(normalizeV1Date('2026-12-20')).toBe('2026-12-20');
     expect(normalizeV1Date('20/12/2026')).toBe('2026-12-20');
@@ -59,7 +60,7 @@ describe('migración v1 → v2', () => {
     const firstRow = plan.valueUpdates.find((u) => u.range === 'Pedidos!B6:M6');
     expect(firstRow?.values[0]).toEqual([
       'PED-001', 'María Pérez', '+56912345678', 'Torta', 1, 18000,
-      '2026-12-19', '2026-12-22', 'Pendiente', 'Media', 'Sin nueces', true,
+      '2026-12-21', '2026-12-22', 'Pendiente', 'Media', 'Sin nueces', true,
     ]);
     const header = plan.valueUpdates.find((u) => u.range === 'Historial!M1');
     expect(header?.values[0]).toEqual(['Pagado']);
