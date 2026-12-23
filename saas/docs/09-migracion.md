@@ -60,12 +60,32 @@ fechas y crea `_meta`.
 9. Registrar en `audit_log` (acción `sheet.migrated_v1_v2`) y en
    `tenant_sheets` (`schema_version=2`, `status=ok`).
 
-El migrador debe vivir en `packages/google-drive` como
-`migrateV1ToV2(spreadsheetId, tenantId, pagadosMap?)` con pruebas sobre
-hojas simuladas, y poder ejecutarse también en modo dry-run (informe sin
-escribir).
+El migrador vive en `packages/google-drive` como
+`TenantSheetsClient.migrateV1ToV2({ spreadsheetId, tenantId, pagadosMap?, dryRun? })`,
+construido sobre la función pura `buildV1MigrationPlan`. Crea la copia de
+respaldo con `drive.files.copy` antes de cualquier escritura y devuelve
+`{ ok, backupId, backupUrl, plan, errors }`. En `dryRun: true` solo devuelve
+el plan (no crea respaldo ni escribe). Pruebas en
+`packages/google-drive/test/migrate-v1-v2.test.ts`.
 
 ## 4. Exportar `PAGADOS_MAP` de los clientes actuales
+
+Herramientas en `saas/tools/migracion/`:
+
+1. Pegar `exportar-pagados.gs` en el editor de Apps Script del negocio y
+   ejecutar `exportarPagadosParaMigracion()` (no modifica la hoja ni las
+   propiedades). Copiar el JSON del visor de registros a un archivo, p.. ej.
+   `pagados-<negocio>.json`.
+2. Normalizar y validar los IDs antes de migrar:
+
+   ```sh
+   node saas/tools/migracion/importar-pagados.mjs pagados-<negocio>.json > pagados-map.json
+   ```
+
+   El script descarta claves que no sean `PED-###` y valores distintos de
+   `true`, y escribe un objeto `{ "PED-001": true }` listo para pasar como
+   `pagadosMap` a `migrateV1ToV2`. Si el archivo contiene `{ ids: [...] }`
+   o un arreglo de IDs también lo acepta.
 
 Opciones, de mejor a peor:
 
