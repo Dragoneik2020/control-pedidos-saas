@@ -147,8 +147,8 @@ export class GoogleService {
     }
 
     const auth = this.authorizedClient(connection);
-    const { sheets } = createGoogleClients(auth);
-    const sheetClient = new TenantSheetsClient(sheets);
+    const { sheets, drive } = createGoogleClients(auth);
+    const sheetClient = new TenantSheetsClient(sheets, drive);
     const result = await sheetClient.createSpreadsheet({
       title: `Pedidos - ${tenant.name}`,
       tenantId,
@@ -250,8 +250,8 @@ export class GoogleService {
     });
     if (!sheet) throw new BadRequestException('El negocio no tiene hoja de pedidos.');
     const auth = this.authorizedClient(connection);
-    const { sheets } = createGoogleClients(auth);
-    return { client: new TenantSheetsClient(sheets), spreadsheetId: sheet.spreadsheetId };
+    const { sheets, drive } = createGoogleClients(auth);
+    return { client: new TenantSheetsClient(sheets, drive), spreadsheetId: sheet.spreadsheetId };
   }
 
   /** Cliente OAuth autorizado con el refresh token cifrado del negocio. */

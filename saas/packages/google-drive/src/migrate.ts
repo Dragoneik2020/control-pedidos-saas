@@ -59,6 +59,11 @@ export interface V1MigrationPlan {
   sample: Array<{ id: string; tab: MigrationTab; row: number; equal: boolean; differences: string[] }>;
   warnings: string[];
   valid: boolean;
+  /** Estado esperado tras la migración, para validar la escritura en Google Sheets. */
+  expected: {
+    orders: Array<{ id: string; amount: number; status: string }>;
+    history: Array<{ id: string; amount: number; status: string }>;
+  };
 }
 
 const DATE_COLUMNS = [6, 7] as const;
@@ -278,5 +283,9 @@ export function buildV1MigrationPlan(input: V1MigrationInput): V1MigrationPlan {
     sample,
     warnings,
     valid,
+    expected: {
+      orders: afterByTab.pedidos.map((o) => ({ id: o.id, amount: o.amount, status: o.status })),
+      history: afterByTab.historial.map((o) => ({ id: o.id, amount: o.amount, status: o.status })),
+    },
   };
 }

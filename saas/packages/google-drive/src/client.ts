@@ -3,9 +3,11 @@ import {
   ORDER_HEADERS,
   SCHEMA_VERSION,
   SHEET_TABS,
+  todayInTimeZone,
 } from '@pedidos/shared';
-import { google, type Auth, type sheets_v4 } from 'googleapis';
+import { google, type Auth, type drive_v3, type sheets_v4 } from 'googleapis';
 import { GoogleDriveError, mapGoogleError } from './errors';
+import { buildV1MigrationPlan, type V1MigrationInput, type V1MigrationPlan } from './migrate';
 import {
   defaultMeta,
   headersMatch,
@@ -91,7 +93,10 @@ function emptyRow(): string[] {
  * No conoce HTTP ni tenants: recibe spreadsheetId y datos ya validados.
  */
 export class TenantSheetsClient {
-  constructor(private readonly sheets: sheets_v4.Sheets) {}
+  constructor(
+    private readonly sheets: sheets_v4.Sheets,
+    private readonly drive?: drive_v3.Drive,
+  ) {}
 
   async getInfo(spreadsheetId: string): Promise<SheetInfo> {
     try {
@@ -583,6 +588,200 @@ export class TenantSheetsClient {
       throw mapGoogleError(err);
     }
   }
+
+export interface V1MigrationResult {
+  ok: boolean;
+  dryRun: boolean;
+  /** ID de la copia de respaldo creada en el Drive del negocio antes de escribir. */
+  backupId: string | null;
+  backupUrl: string | null;
+  plan: V1MigrationPlan;
+  errors: string[];
+}
+
+/**
+ * Migra una hoja v1 (B..L, Pagado en PAGADOS_MAP) a v2 (M = Pagado, fechas
+ * texto ISO, _meta). Crea siempre una copia de respaldo antes de escribir.
+ * En dryRun solo informa el plan sin tocar la hoja ni crear la copia.
+ */
+async migrateV1ToV2(
+  input: V1MigrationInput & { dryRun?: boolean },
+): Promise<V1MigrationResult> {
+  const dryRun = Boolean(input.dryRun);
+  if (!dryRun && !this.drive) {
+    throw new GoogleDriveError(
+      'GOOGLE_UNAVAILABLE',
+      'Se requiere acceso a Drive para crear el respaldo previo a la migración.',
+    );
+  }
+
+  const info = await this.getInfo(input.spreadsheetId);
+  const tabs = new Map(info.tabs.map((t) => [t.title, t]));
+  if (!tabs.has(SHEET_TABS.orders) || !tabs.has(SHEET_TABS.history)) {
+    throw new GoogleDriveError(
+      'SHEET_SCHEMA_INVALID',
+      'La hoja debe tener las pestañas Pedidos e Historial para migrar.',
+    );
+  }
+  const timeZone = input.timeZone || info.timeZone || DEFAULT_TIMEZONE;
+  const hasMeta = tabs.has(SHEET_TABS.meta);
+  const ranges = [
+    SHEET_TABS.orders + '!B1:L',
+    SHEET_TABS.history + '!B1:L',
+  ];
+  if (hasMeta) ranges.push(SHEET_TABS.meta + '!A:B');
+
+  let fetched: sheets_v4.Schema$BatchGetValuesResponse;
+  try {
+    fetched = await this.sheets.spreadsheets.values.batchGet({
+      spreadsheetId: input.spreadsheetId,
+      ranges,
+      valueRenderOption: 'UNFORMATTED_VALUE',
+      dateTimeRenderOption: 'SERIAL_NUMBER',
+    });
+  } catch (err) {
+    throw mapGoogleError(err);
+  }
+  const valueRanges = fetched.data.valueRanges ?? [];
+  const plan = buildV1MigrationPlan({
+    ...input,
+    timeZone,
+    ordersValues: valueRanges[0]?.values ?? [],
+    historyValues: valueRanges[1]?.values ?? [],
+    existingMetaValues: hasMeta ? (valueRanges[2]?.values ?? []) : [],
+  });
+
+  if (dryRun) {
+    return { ok: plan.valid, dryRun: true, backupId: null, backupUrl: null, plan, errors: [] };
+  }
+  if (!plan.valid) {
+    return {
+      ok: false, dryRun: false, backupId: null, backupUrl: null, plan,
+      errors: ['El plan de migración no pasó la validación; no se escribió en la hoja.'],
+    };
+  }
+
+  // Paso 1: respaldo obligatorio en el Drive del negocio.
+  let backupId: string | null = null;
+  let backupUrl: string | null = null;
+  try {
+    const copy = await this.drive!.files.copy({
+      fileId: input.spreadsheetId,
+      requestBody: {
+        name: 'Pedidos — respaldo pre-migración ' + todayInTimeZone(timeZone),
+      },
+      fields: 'id,webViewLink',
+    });
+    backupId = copy.data.id ?? null;
+    backupUrl = copy.data.webViewLink ?? null;
+  } catch (err) {
+    throw mapGoogleError(err);
+  }
+  if (!backupId) {
+    throw new GoogleDriveError('GOOGLE_UNAVAILABLE', 'Drive no devolvió el ID del respaldo; no se migró.');
+  }
+
+  try {
+    // Paso 2: crear _meta si la hoja v1 no lo tiene.
+    if (!hasMeta) {
+      await this.sheets.spreadsheets.batchUpdate({
+        spreadsheetId: input.spreadsheetId,
+        requestBody: {
+          requests: [{
+            addSheet: {
+              properties: {
+                title: SHEET_TABS.meta,
+                index: 2,
+                gridProperties: { rowCount: 10, columnCount: 2 },
+              },
+            },
+          }],
+        },
+      });
+    }
+
+    // Paso 3: escribir encabezados, filas normalizadas y _meta en RAW.
+    await this.sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId: input.spreadsheetId,
+      requestBody: { valueInputOption: 'RAW', data: plan.valueUpdates },
+    });
+
+    // Paso 4: formato de columnas, ocultar M y _meta, congelar filas.
+    const updated = await this.getInfo(input.spreadsheetId);
+    const byTitle = new Map(updated.tabs.map((t) => [t.title, t.sheetId]));
+    const ordersId = byTitle.get(SHEET_TABS.orders);
+    const historyId = byTitle.get(SHEET_TABS.history);
+    const metaId = byTitle.get(SHEET_TABS.meta);
+    const requests: sheets_v4.Schema$Request[] = [];
+    if (ordersId !== undefined) {
+      requests.push(
+        headerFormatRequest(ordersId, 4, 5),
+        textDateFormatRequest(ordersId),
+        hideColumnRequest(ordersId),
+        freezeRowsRequest(ordersId, 5),
+      );
+    }
+    if (historyId !== undefined) {
+      requests.push(
+        headerFormatRequest(historyId, 0, 1),
+        textDateFormatRequest(historyId),
+        hideColumnRequest(historyId),
+        freezeRowsRequest(historyId, 1),
+      );
+    }
+    if (metaId !== undefined) {
+      requests.push({ updateSheetProperties: { properties: { sheetId: metaId, hidden: true }, fields: 'hidden' } });
+    }
+    if (requests.length > 0) {
+      await this.sheets.spreadsheets.batchUpdate({
+        spreadsheetId: input.spreadsheetId,
+        requestBody: { requests },
+      });
+    }
+  } catch (err) {
+    throw mapGoogleError(err);
+  }
+
+  // Paso 5: validación posterior leyendo el estado v2.
+  const state = await this.readState(input.spreadsheetId, {
+    tenantId: input.tenantId,
+    defaultTimeZone: timeZone,
+  });
+  const errors: string[] = [];
+  const checkTab = (
+    label: string,
+    actual: OrderRecord[],
+    expected: V1MigrationPlan['expected']['orders'],
+  ): void => {
+    const byId = new Map(actual.map((o) => [o.id, o]));
+    if (actual.length !== expected.length) {
+      errors.push('El número de filas en ' + label + ' cambió tras la migración.');
+    }
+    for (const exp of expected) {
+      const got = byId.get(exp.id);
+      if (!got) errors.push('Falta el pedido ' + exp.id + ' en ' + label + '.');
+      else if (got.amount !== exp.amount || got.status !== exp.status) {
+        errors.push('El monto o estado de ' + exp.id + ' no coincide en ' + label + '.');
+      }
+    }
+  };
+  checkTab('Pedidos', state.orders, plan.expected.orders);
+  checkTab('Historial', state.history, plan.expected.history);
+  if (state.meta.schemaVersion !== SCHEMA_VERSION) errors.push('_meta.schema_version no es 2.');
+  if (state.meta.tenantId !== input.tenantId) errors.push('_meta.tenant_id no coincide con el tenant.');
+  if (state.issues.some((i) => i.code === 'INVALID_HEADERS')) {
+    errors.push('Los encabezados v2 no son válidos tras la migración.');
+  }
+
+  return {
+    ok: errors.length === 0,
+    dryRun: false,
+    backupId,
+    backupUrl,
+    plan,
+    errors,
+  };
+}
 
   private async batchWrite(
     spreadsheetId: string,
