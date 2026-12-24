@@ -60,9 +60,13 @@
   `BACKUP_RETENTION_DAYS` días, por defecto 14):
 
   ```sh
-  docker compose -f saas/infra/docker-compose.prod.yml exec -T api \
+  docker compose -p control-pedidos-saas-prod \
+    -f saas/infra/docker-compose.prod.yml exec -T api \
     node tools/backups/backup-sheets.cjs
   ```
+
+  Los scripts de Postgres aceptan `COMPOSE_PROJECT=control-pedidos-saas-prod`
+  cuando el stack corre con un project name distinto al del `.env` del compose.
 
   Programarlo una vez al día con **Schedule Jobs** de Dokploy o cron en el VPS.
   Usar `BACKUP_DRY_RUN=1` para probar sin escribir.
