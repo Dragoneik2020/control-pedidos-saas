@@ -199,7 +199,9 @@ Pendiente operativo/real: `T-403` (correr la migración en copia de cliente real
 `T-404` (validar conteos/montos/fechas/IDs/duplicados con datos reales) y la
 ni la operación continua de una semana exigida por el criterio de salida.
 Backups programados y restauración de dump en entorno limpio verificados el
-24 dic 2026 (ver `08-seguridad-operacion.md`).
+24 dic 2026 (ver `08-seguridad-operacion.md`). Verificación de solo lectura
+  de las 2 hojas conectadas en producción: esquema v2 sin issues,
+  `rincon-z-com` 3 pedidos, `north-laser-iqq` 1 pedido (24 dic 2026).
 
 ---
 

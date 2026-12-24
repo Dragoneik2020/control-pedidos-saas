@@ -60,7 +60,8 @@ desconectado; los mensajes quedan en `pending`/`retry` en la cola.
 
 1. Elegir el archivo `.dump.gz` (o `.dump.gz.age`) correcto en `BACKUP_DIR`.
 2. Ejecutar en el VPS:
-   `CONFIRM=RESTORE RESTORE_FILE=/ruta/al/respaldo saas/tools/backups/restore-postgres.sh`
+   `COMPOSE_PROJECT=control-pedidos-saas-prod CONFIRM=RESTORE
+   RESTORE_FILE=/ruta/al/respaldo saas/tools/backups/restore-postgres.sh`
 3. El script detiene `api` y `worker`, restaura y los levanta.
 4. Verificar `/api/v1/readyz` y un flujo real (login, listar pedidos).
 
