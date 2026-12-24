@@ -144,3 +144,34 @@ Por cada cliente de `admin/clientes.json`:
 - [ ] `tenant_sheets.status = ok` y `last_synced_at` actualizado.
 - [ ] WhatsApp conectado y mensaje de prueba recibido.
 - [ ] App antigua en solo lectura y luego archivada.
+
+## 8. Corte real de `rincon-z-com` (24 dic 2026)
+
+- **Origen (v1, app antigua):** hoja `1nYaAqDBlrdVI_bQ9F9QUzcILWnxmi3MoZDDWH-Hm6eU`
+  (conductor `SPREADSHEET_ID` de `app-script/Codigo.js`), con 9 filas en
+  `Pedidos!B6:L` y 25 en `Historial!B1:L`. Se exportó una instantánea de
+  solo lectura vía `gviz/tq` a `/var/backups/control-pedidos-saas/corte-2026-12-24/`.
+- **Destino (v2, SaaS):** hoja `1g96-9wgrccNXJiwKRaKH1J9q15h2ec9J-za6R27etiQ`
+  del tenant `rincon-z-com` (Drive de `dragoneik2010@gmail.com`).
+- **Respaldo previo obligatorio:** copia `Respaldo Pedidos rincon-z-com
+  pre-corte-v1 2026-12-24` (`1LII1fpOJLj23BMAQlBFevAAbMH6hXxNW2cYtuJXxSZs`),
+  registrada en `audit_log` (`sheet.backup`).
+- **Migración:** se aplicó `buildV1MigrationPlan` con validación previa
+  (`dry-run`) y posterior comparación campo a campo de las 34 filas mediante
+  `TenantSheetsClient.readState`. Resultado: 9 activos + 25 historial,
+  2 fechas `DD/MM/YYYY` normalizadas a `YYYY-MM-DD`, `next_order_seq=44`,
+  0 issues y 0 IDs duplicados. Registrada en `audit_log` como
+  `sheet.migrated_v1_v2` con `cutover: true`.
+- **Pagados:** `PAGADOS_MAP` no fue accesible vía API de Apps Script en este
+  corte, por lo que la columna M quedó en `FALSE` y se registró
+  `paidUnavailable: true` (no se inventaron datos). Para completarlo, ejecutar
+  `exportar-pagados.gs` en el editor del script antiguo y pegar el mapa en
+  **Configuración → Vincular hoja existente**, o marcar los pagados desde el
+  panel.
+- **App antigua:** el deployment `@87` mantiene `access=MYSELF` y
+  `executeAs=USER_DEPLOYING` (solo accesible por el dueño); no se borró ni se
+  modificó su código, y la hoja v1 permanece intacta como rollback. No usar
+  ambas apps para escribir. Tras una semana estable en el SaaS, archivar el
+  deployment y el script.
+- **Verificación posterior:** WhatsApp `rincon-z-com` conectado y
+  `/api/v1/readyz` `ok:true`.
