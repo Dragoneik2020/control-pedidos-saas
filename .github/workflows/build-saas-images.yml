@@ -17,7 +17,12 @@ env:
   IMAGE_PREFIX: ghcr.io/dragoneik2020/control-pedidos-saas
 
 jobs:
+  ci:
+    name: Verificar antes de publicar
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: ci
     name: Build ${{ matrix.name }}
     runs-on: ubuntu-latest
     strategy:

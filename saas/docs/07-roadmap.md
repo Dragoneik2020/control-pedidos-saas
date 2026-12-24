@@ -197,8 +197,9 @@ También quedó el flujo para ejecutar la migración: `POST
 en Configuración (por ID/enlace, con respaldo previo y mapa de pagados).
 Pendiente operativo/real: `T-403` (correr la migración en copia de cliente real),
 `T-404` (validar conteos/montos/fechas/IDs/duplicados con datos reales) y la
-prueba de restauración real de backups en entorno limpio antes de dar la fase
-por cerrada.
+ni la operación continua de una semana exigida por el criterio de salida.
+Backups programados y restauración de dump en entorno limpio verificados el
+24 dic 2026 (ver `08-seguridad-operacion.md`).
 
 ---
 

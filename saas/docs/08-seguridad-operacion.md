@@ -69,7 +69,9 @@
   cuando el stack corre con un project name distinto al del `.env` del compose.
 
   Programarlo una vez al día con **Schedule Jobs** de Dokploy o cron en el VPS.
-  Usar `BACKUP_DRY_RUN=1` para probar sin escribir.
+  Para probar sin escribir, pasar la variable **dentro** del contenedor:
+  `docker compose ... exec -T -e BACKUP_DRY_RUN=1 api node tools/backups/backup-sheets.cjs`
+  (ponerla antes de `docker compose` no la propaga al contenedor).
 
 - **PostgreSQL**: `saas/tools/backups/backup-postgres.sh` genera un
   `pg_dump --format=custom` comprimido (y cifrado con `age` si se define
@@ -79,9 +81,22 @@
   saas/tools/backups/restore-postgres.sh` detiene `api`/`worker`, restaura y
   los levanta. Verificar `/api/v1/readyz` y un tenant de prueba.
 
-- **Prueba obligatoria antes de cerrar Fase 4**: ejecutar ambos respaldos,
-  restaurar el dump en un entorno limpio y abrir una copia de hoja comparando
-  conteos y montos. Registrar resultado y fecha aquí.
+### Programación y evidencia (24 dic 2026)
+
+- **Programación:** timer systemd `control-pedidos-backup.timer` en el VPS
+  (diario 03:05, `Persistent=true`), que ejecuta
+  `control-pedidos-backup.service` con `COMPOSE_PROJECT=control-pedidos-saas-prod`:
+  primero `backup-postgres.sh` y luego `backup-sheets.cjs`. En Dokploy el
+  compose corre con ese project name, distinto al `COMPOSE_PROJECT_NAME` del
+  `.env`, por eso los scripts aceptan el override `COMPOSE_PROJECT`.
+- **Evidencia:** ejecución manual y del servicio con exit 0; dump
+  `postgres-*.dump.gz` en `/var/backups/control-pedidos-saas` (retención 14
+  días); copias "Respaldo Pedidos <slug> YYYY-MM-DD" creadas en el Drive de
+  cada negocio y registradas en `audit_log` (`sheet.backup`).
+- **Prueba de restauración:** `pg_restore` del dump en un contenedor Postgres
+  limpio (`pg-restore-test`, eliminado después) sin errores, con los mismos
+  conteos que producción: 3 tenants, 2 tenant_sheets, 3 google_connections,
+  3 planes. `readyz` de producción siguió `ok:true`.
 
 ## 4. Monitoreo y alertas
 
