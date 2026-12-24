@@ -162,12 +162,13 @@ Por cada cliente de `admin/clientes.json`:
   2 fechas `DD/MM/YYYY` normalizadas a `YYYY-MM-DD`, `next_order_seq=44`,
   0 issues y 0 IDs duplicados. Registrada en `audit_log` como
   `sheet.migrated_v1_v2` con `cutover: true`.
-- **Pagados:** `PAGADOS_MAP` no fue accesible vía API de Apps Script en este
-  corte, por lo que la columna M quedó en `FALSE` y se registró
-  `paidUnavailable: true` (no se inventaron datos). Para completarlo, ejecutar
-  `exportar-pagados.gs` en el editor del script antiguo y pegar el mapa en
-  **Configuración → Vincular hoja existente**, o marcar los pagados desde el
-  panel.
+- **Pagados:** `PAGADOS_MAP` no fue accesible vía API de Apps Script en el
+  momento del corte, por lo que la columna M quedó inicialmente en `FALSE` y
+  se registró `paidUnavailable: true` (no se inventaron datos). El 24 dic 2026
+  se verificaron y marcaron manualmente en la hoja: 26 valores booleanos
+  `TRUE` (1 pedido activo `Completado` + los 25 del historial `Entregado`)
+  y 8 `FALSE` en pedidos activos; comprobado con `readState` y lectura
+  directa de `Pedidos!M5:M` e `Historial!M1:M`.
 - **App antigua:** el deployment `@87` mantiene `access=MYSELF` y
   `executeAs=USER_DEPLOYING` (solo accesible por el dueño); no se borró ni se
   modificó su código, y la hoja v1 permanece intacta como rollback. No usar

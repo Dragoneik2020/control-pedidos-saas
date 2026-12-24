@@ -202,9 +202,12 @@ app antigua (`1nYaAqDB…`) a su hoja v2 (`1g96-9wgr…`), con respaldo previo,
 9 pedidos activos + 25 de historial validados campo a campo, 2 fechas
 normalizadas y `next_order_seq=44` (detalle en `09-migracion.md`). La app
 antigua conserva acceso `MYSELF` y no se eliminó, como rollback.
-Pendiente: importar `PAGADOS_MAP` (no accesible vía API; columna M en FALSE),
-archivar la app antigua tras la semana de operación y cumplir el criterio de
-salida de una semana continua sin pérdida de datos (hasta el 31 dic 2026).
+Pagados verificados manualmente en la hoja el 24 dic 2026: columna M con
+valores booleanos (26 `TRUE`: 1 pedido activo `Completado` y los 25 de
+historial `Entregado`; 8 activos `FALSE`), `_meta` oculta y 0 issues.
+Pendiente: archivar la app antigua tras la semana de operación y cumplir el
+criterio de salida de una semana continua sin pérdida de datos (hasta el
+31 dic 2026).
 Backups programados y restauración de dump en entorno limpio verificados el
 24 dic 2026 (ver `08-seguridad-operacion.md`). Verificación de solo lectura
   de las 2 hojas conectadas en producción: esquema v2 sin issues,
