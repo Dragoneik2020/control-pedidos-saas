@@ -281,6 +281,38 @@ export class WhatsappService {
     }
   }
 
+  /**
+   * Elimina las sesiones remotas del negocio en OpenWA antes de borrarlo en la
+   * base (limpieza de plataforma). Tolera fallos de OpenWA: nunca impide borrar
+   * los datos locales. Devuelve cuántas sesiones remotas se eliminaron.
+   */
+  async deleteForTenant(tenantId: string): Promise<{ remoteCleaned: number }> {
+    const sessions = await this.prisma.waSession.findMany({ where: { tenantId } });
+    if (sessions.length === 0) return { remoteCleaned: 0 };
+    let provider: OpenWAProvider | null = null;
+    try {
+      provider = this.provider();
+    } catch {
+      provider = null;
+    }
+    let remoteCleaned = 0;
+    if (!provider) return { remoteCleaned };
+    for (const wa of sessions) {
+      try {
+        const remote = await this.findRemoteByName(provider, wa.providerSessionName);
+        if (!remote) continue;
+        await provider.logout(remote.id).catch(() => undefined);
+        await provider.deleteSession(remote.id);
+        remoteCleaned += 1;
+      } catch (err) {
+        this.logger.warn(
+          `No se pudo eliminar la sesión remota de WhatsApp ${wa.id}: ${err instanceof Error ? err.message : err}`,
+        );
+      }
+    }
+    return { remoteCleaned };
+  }
+
   // ── Outbox ───────────────────────────────────────────────────────────────
 
   /** Últimos mensajes encolados/enviados del negocio (con filtro opcional de estado/pedido). */

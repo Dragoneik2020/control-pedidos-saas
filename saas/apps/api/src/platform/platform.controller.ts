@@ -7,6 +7,8 @@ import {
   PlatformService,
   type AuditQuery,
   type AuditResult,
+  type DeleteTenantResult,
+  type DeleteUserResult,
   type PlatformDetails,
   type PlatformMetrics,
   type PlatformTenant,
@@ -70,6 +72,26 @@ export class PlatformController {
   ): Promise<{ id: string; status: string; whatsappClosed: boolean }> {
     const status = typeof body.status === 'string' ? body.status : '';
     return this.platform.setTenantStatus(req.platformRole, req.user.id, tenantId, status);
+  }
+
+  /** Elimina un negocio y todos sus datos (requiere confirmar con el slug). */
+  @Delete('tenants/:tenantId')
+  async deleteTenant(
+    @Req() req: PlatformRequest,
+    @Param('tenantId') tenantId: string,
+    @Body() body: { confirm?: unknown },
+  ): Promise<DeleteTenantResult> {
+    return this.platform.deleteTenant(req.platformRole, req.user.id, tenantId, body?.confirm);
+  }
+
+  /** Elimina una cuenta de usuario (requiere confirmar con el correo). */
+  @Delete('users/:userId')
+  async deleteUser(
+    @Req() req: PlatformRequest,
+    @Param('userId') userId: string,
+    @Body() body: { confirm?: unknown },
+  ): Promise<DeleteUserResult> {
+    return this.platform.deleteUser(req.platformRole, req.user.id, userId, body?.confirm);
   }
 
   /** Entra al panel de un negocio (impersonación) con motivo obligatorio. */

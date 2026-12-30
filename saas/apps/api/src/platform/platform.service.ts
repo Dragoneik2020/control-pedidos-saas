@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -47,6 +48,30 @@ export interface UpdateTenantInput {
   name?: unknown;
   slug?: unknown;
   planId?: unknown;
+}
+
+export interface DeleteTenantResult {
+  ok: true;
+  id: string;
+  slug: string;
+  name: string;
+  counts: {
+    memberships: number;
+    invitations: number;
+    orders: number;
+    sheets: number;
+    waSessions: number;
+    subscriptions: number;
+  };
+  whatsappRemoteCleaned: number;
+}
+
+export interface DeleteUserResult {
+  ok: true;
+  id: string;
+  email: string;
+  memberships: number;
+  sessions: number;
 }
 
 export interface AuditQuery {
@@ -128,6 +153,7 @@ export interface PlatformDetails {
     platformRole: string | null;
     createdAt: Date;
     lastLoginAt: Date | null;
+    memberships: Array<{ tenantName: string; tenantSlug: string; role: string; status: string }>;
   }>;
   memberships: Array<{
     tenantName: string;
@@ -246,7 +272,13 @@ export class PlatformService {
       await Promise.all([
         this.prisma.tenant.findMany({ include: { plan: true }, orderBy: { createdAt: 'desc' } }),
         this.prisma.user.findMany({
-          include: { platformUser: true },
+          include: {
+            platformUser: true,
+            memberships: {
+              include: { tenant: { select: { name: true, slug: true } } },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
           orderBy: { createdAt: 'desc' },
         }),
         this.prisma.membership.findMany({
@@ -291,6 +323,12 @@ export class PlatformService {
         platformRole: u.platformUser?.role ?? null,
         createdAt: u.createdAt,
         lastLoginAt: u.lastLoginAt,
+        memberships: u.memberships.map((m) => ({
+          tenantName: m.tenant.name,
+          tenantSlug: m.tenant.slug,
+          role: m.role,
+          status: m.status,
+        })),
       })),
       memberships: memberships.map((m) => ({
         tenantName: m.tenant.name,
@@ -609,6 +647,192 @@ export class PlatformService {
       return row;
     });
     return { id: updated.id, status: updated.status, whatsappClosed };
+  }
+
+  /**
+   * Elimina un negocio y todos sus datos relacionados (solo admin de
+   * plataforma). Exige confirmar escribiendo el slug exacto del negocio.
+   * Antes intenta borrar la sesión remota de WhatsApp (tolerante a fallos);
+   * el borrado local es en cascada y deja registro en auditoría sin tenant.
+   */
+  async deleteTenant(
+    actorRole: string,
+    actorUserId: string,
+    tenantId: string,
+    confirmRaw: unknown,
+  ): Promise<DeleteTenantResult> {
+    if (actorRole !== 'admin') {
+      throw new ForbiddenException('Solo un administrador de plataforma puede eliminar negocios.');
+    }
+    if (!UUID_RE.test(tenantId)) throw new NotFoundException('Negocio no encontrado.');
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: {
+        plan: { select: { code: true } },
+        _count: {
+          select: {
+            memberships: true,
+            invitations: true,
+            orderIndex: true,
+            tenantSheets: true,
+            waSessions: true,
+            subscriptions: true,
+          },
+        },
+      },
+    });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+
+    const confirm = typeof confirmRaw === 'string' ? confirmRaw.trim().toLowerCase() : '';
+    if (confirm !== tenant.slug.toLowerCase()) {
+      throw new BadRequestException(`Para eliminar el negocio escribe su enlace exacto: ${tenant.slug}`);
+    }
+
+    const counts = {
+      memberships: tenant._count.memberships,
+      invitations: tenant._count.invitations,
+      orders: tenant._count.orderIndex,
+      sheets: tenant._count.tenantSheets,
+      waSessions: tenant._count.waSessions,
+      subscriptions: tenant._count.subscriptions,
+    };
+
+    let whatsappRemoteCleaned = 0;
+    try {
+      const cleaned = await this.whatsapp.deleteForTenant(tenantId);
+      whatsappRemoteCleaned = cleaned.remoteCleaned;
+    } catch (err) {
+      this.logger.warn(
+        `No se pudieron eliminar las sesiones remotas de WhatsApp del negocio ${tenant.slug}: ${
+          err instanceof Error ? err.message : 'error'
+        }`,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.tenant.delete({ where: { id: tenantId } });
+      await tx.auditLog.create({
+        data: {
+          tenantId: null,
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'tenant.deleted',
+          entityType: 'tenant',
+          entityId: tenantId,
+          metadata: {
+            tenantId,
+            slug: tenant.slug,
+            name: tenant.name,
+            planCode: tenant.plan.code,
+            counts,
+            whatsappRemoteCleaned,
+            actorRole,
+          },
+        },
+      });
+    });
+
+    return { ok: true, id: tenantId, slug: tenant.slug, name: tenant.name, counts, whatsappRemoteCleaned };
+  }
+
+  /**
+   * Elimina una cuenta de usuario (solo admin de plataforma). Exige confirmar
+   * con el correo exacto. Protege la propia cuenta, las cuentas de plataforma,
+   * las cuentas dueñas de conexiones de Drive y las que son único dueño activo
+   * de algún negocio (para no dejar negocios huérfanos).
+   */
+  async deleteUser(
+    actorRole: string,
+    actorUserId: string,
+    userId: string,
+    confirmRaw: unknown,
+  ): Promise<DeleteUserResult> {
+    if (actorRole !== 'admin') {
+      throw new ForbiddenException('Solo un administrador de plataforma puede eliminar cuentas.');
+    }
+    if (!UUID_RE.test(userId)) throw new NotFoundException('Cuenta no encontrada.');
+    if (userId === actorUserId) {
+      throw new BadRequestException('No puedes eliminar tu propia cuenta desde el panel.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        platformUser: true,
+        googleConnections: { include: { tenant: { select: { name: true } } } },
+        memberships: { include: { tenant: { select: { name: true, slug: true } } } },
+        _count: { select: { authSessions: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('Cuenta no encontrada.');
+
+    if (user.platformUser) {
+      throw new BadRequestException(
+        'No se puede eliminar una cuenta con acceso al panel de plataforma. Quítale primero el rol de plataforma.',
+      );
+    }
+
+    const confirm = typeof confirmRaw === 'string' ? confirmRaw.trim().toLowerCase() : '';
+    if (confirm !== user.email.toLowerCase()) {
+      throw new BadRequestException(`Para eliminar la cuenta escribe su correo exacto: ${user.email}`);
+    }
+
+    if (user.googleConnections.length > 0) {
+      const names = user.googleConnections.map((g) => g.tenant.name).join(', ');
+      throw new ConflictException(
+        `La cuenta es dueña de la conexión de Google Drive de: ${names}. Elimina primero ese negocio antes de borrar la cuenta.`,
+      );
+    }
+
+    const ownerMemberships = user.memberships.filter((m) => m.role === 'owner' && m.status === 'active');
+    if (ownerMemberships.length > 0) {
+      const tenantIds = ownerMemberships.map((m) => m.tenantId);
+      const otherOwners = await this.prisma.membership.findMany({
+        where: { tenantId: { in: tenantIds }, role: 'owner', status: 'active', userId: { not: userId } },
+        select: { tenantId: true },
+      });
+      const covered = new Set(otherOwners.map((o) => o.tenantId));
+      const orphaned = ownerMemberships.filter((m) => !covered.has(m.tenantId)).map((m) => m.tenant.name);
+      if (orphaned.length > 0) {
+        throw new ConflictException(
+          `La cuenta es la única dueña de: ${orphaned.join(', ')}. Agrega otro dueño o elimina ese negocio antes de borrar la cuenta.`,
+        );
+      }
+    }
+
+    const membershipSummary = user.memberships.map((m) => ({
+      tenantId: m.tenantId,
+      tenantSlug: m.tenant.slug,
+      tenantName: m.tenant.name,
+      role: m.role,
+      status: m.status,
+    }));
+    const memberships = membershipSummary.length;
+    const sessions = user._count.authSessions;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.delete({ where: { id: userId } });
+      await tx.auditLog.create({
+        data: {
+          tenantId: null,
+          actorType: 'platform_user',
+          actorUserId,
+          action: 'user.deleted',
+          entityType: 'user',
+          entityId: userId,
+          metadata: {
+            userId,
+            email: user.email,
+            name: user.name,
+            memberships: membershipSummary,
+            sessions,
+            actorRole,
+          },
+        },
+      });
+    });
+
+    return { ok: true, id: userId, email: user.email, memberships, sessions };
   }
 
   /** Inicia una impersonación del negocio con motivo obligatorio (solo admin de plataforma). */
