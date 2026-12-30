@@ -149,6 +149,39 @@ export default function TenantCard({
     }
   }
 
+  /** Eliminar negocio desde el card del admin (requiere confirmar slug). */
+  async function deleteTenant(): Promise<void> {
+    const slug = window.prompt(
+      `Escribe el enlace exacto (slug) del negocio para confirmar su eliminación:\n\n/${tenant.slug}`,
+      tenant.slug
+    );
+    if (!slug) return;
+    if (slug.trim().toLowerCase() !== tenant.slug.toLowerCase()) {
+      setError('El slug no coincide con el del negocio actual.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/platform/tenants/${tenant.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: slug }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { message?: string };
+        const message = Array.isArray(data.message) ? data.message.join(' ') : data.message;
+        setError(typeof message === 'string' ? message : `Error HTTP ${res.status}`);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError('Sin conexión con el servidor.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className={editing ? 'admin-tenant admin-tenant-editing' : 'admin-tenant'}>
       <article className="admin-row">
@@ -198,6 +231,16 @@ export default function TenantCard({
             <button className="button button-ghost" type="button" disabled={statusBusy} onClick={() => void toggleStatus()}>
               {statusBusy ? 'Guardando…' : suspended ? 'Reactivar' : 'Suspender'}
             </button>
+            {canImpersonate && (
+              <button
+                className="button button-ghost danger"
+                type="button"
+                title="Eliminar negocio"
+                onClick={() => void deleteTenant()}
+              >
+                Eliminar
+              </button>
+            )}
           </div>
         </div>
       </article>
