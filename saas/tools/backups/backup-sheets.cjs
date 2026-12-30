@@ -62,12 +62,13 @@ async function main() {
           }
           const cutoff = new Date(Date.now() - RETENTION_DAYS * 86400000);
           const listed = await drive.files.list({
-            q: 'name startsWith \'' + prefix + '\' and trashed = false',
+            q: 'name contains \'' + prefix + '\' and trashed = false',
             fields: 'files(id,name,createdTime)',
             pageSize: 100,
           });
           let purged = 0;
           for (const file of listed.data.files || []) {
+            if (!file.name || !file.name.startsWith(prefix)) continue;
             if (!file.createdTime || new Date(file.createdTime) >= cutoff) continue;
             if (DRY_RUN) { purged += 1; continue; }
             await drive.files.delete({ fileId: file.id });
@@ -76,7 +77,10 @@ async function main() {
           console.log('[backup-sheets] ' + tenant.slug + ' hoja=' + sheet.spreadsheetId + ' purgadas=' + purged);
         } catch (err) {
           failures += 1;
-          console.error('[backup-sheets] falló ' + tenant.slug + ' hoja=' + sheet.spreadsheetId + ': ' + (err instanceof Error ? err.message : String(err)));
+          const detail = err && typeof err === 'object' && 'response' in err && err.response && typeof err.response === 'object' && 'data' in err.response
+            ? JSON.stringify(err.response.data)
+            : (err instanceof Error ? err.message : String(err));
+          console.error('[backup-sheets] falló ' + tenant.slug + ' hoja=' + sheet.spreadsheetId + ': ' + detail);
         }
       }
     }

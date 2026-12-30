@@ -172,10 +172,12 @@ sistema listo para operar en serio.
       texto, `_meta`, `next_order_seq`), probado con copias reales.
 - [x] `T-402` Importar `PAGADOS_MAP` desde el script de cada cliente a la
       columna M (script puntual vía Apps Script o exportación manual).
-- [ ] `T-403` Conectar hojas de clientes actuales con el Picker (o por ID) y
-      verificar pedidos e historial.
-- [ ] `T-404` Plan de corte por cliente: activar en SaaS, dejar la app antigua
-      en solo lectura unos días, luego archivar.
+- [x] `T-403` Conectar hojas de clientes actuales con el Picker (o por ID) y
+      verificar pedidos e historial. Corte ejecutado en `rincon-z-com` el
+      24 dic 2026 (ver `09-migracion.md`, sección 8).
+- [x] `T-404` Plan de corte por cliente: activar en SaaS, dejar la app antigua
+      en solo lectura unos días, luego archivar. App antigua en `MYSELF` como
+      rollback; archivado definitivo tras la semana de operación.
 - [x] `T-405` Hardening de seguridad: revisión de IDOR/aislamiento, rate
       limits, CSP, cabeceras, rotación de secretos, pruebas de restauración.
 - [x] `T-406` Backups automáticos de hojas de tenants y prueba de restauración
@@ -195,10 +197,21 @@ limit, scripts de backup/restore de hojas y Postgres, runbooks y manual).
 También quedó el flujo para ejecutar la migración: `POST
 /tenants/:tenantId/drive/sheets/attach` y la opción "Vincular hoja existente"
 en Configuración (por ID/enlace, con respaldo previo y mapa de pagados).
-Pendiente operativo/real: `T-403` (correr la migración en copia de cliente real),
-`T-404` (validar conteos/montos/fechas/IDs/duplicados con datos reales) y la
-prueba de restauración real de backups en entorno limpio antes de dar la fase
-por cerrada.
+Ejecutado el 24 dic 2026: corte real de `rincon-z-com` desde la hoja v1 de la
+app antigua (`1nYaAqDB…`) a su hoja v2 (`1g96-9wgr…`), con respaldo previo,
+9 pedidos activos + 25 de historial validados campo a campo, 2 fechas
+normalizadas y `next_order_seq=44` (detalle en `09-migracion.md`). La app
+antigua conserva acceso `MYSELF` y no se eliminó, como rollback.
+Pagados verificados manualmente en la hoja el 24 dic 2026: columna M con
+valores booleanos (26 `TRUE`: 1 pedido activo `Completado` y los 25 de
+historial `Entregado`; 8 activos `FALSE`), `_meta` oculta y 0 issues.
+Pendiente: archivar la app antigua tras la semana de operación y cumplir el
+criterio de salida de una semana continua sin pérdida de datos (hasta el
+31 dic 2026).
+Backups programados y restauración de dump en entorno limpio verificados el
+24 dic 2026 (ver `08-seguridad-operacion.md`). Verificación de solo lectura
+  de las 2 hojas conectadas en producción: esquema v2 sin issues,
+  `rincon-z-com` 3 pedidos, `north-laser-iqq` 1 pedido (24 dic 2026).
 
 ---
 

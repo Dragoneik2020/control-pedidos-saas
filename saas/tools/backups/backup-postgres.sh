@@ -10,6 +10,7 @@ COMPOSE_FILE="${COMPOSE_FILE:-$SCRIPT_DIR/../../infra/docker-compose.prod.yml}"
 ENV_FILE="${ENV_FILE:-$(dirname "$COMPOSE_FILE")/.env}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/control-pedidos-saas}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
+COMPOSE_ARGS=(-f "$COMPOSE_FILE")
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "No se encontró el archivo de entorno: $ENV_FILE" >&2
@@ -19,13 +20,14 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+if [[ -n "${COMPOSE_PROJECT:-}" ]]; then COMPOSE_ARGS+=(-p "$COMPOSE_PROJECT"); fi
 
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 TMP="$(mktemp "$BACKUP_DIR/.postgres-$STAMP.XXXXXX")"
 trap 'rm -f "$TMP" "$TMP.gz" "$TMP.gz.age"' EXIT
 
-docker compose -f "$COMPOSE_FILE" exec -T postgres \
+docker compose "${COMPOSE_ARGS[@]}" exec -T postgres \
   pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner > "$TMP"
 gzip -c "$TMP" > "$TMP.gz"
 rm -f "$TMP"

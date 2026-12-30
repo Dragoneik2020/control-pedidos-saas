@@ -16,6 +16,8 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+COMPOSE_ARGS=(-f "$COMPOSE_FILE")
+if [[ -n "${COMPOSE_PROJECT:-}" ]]; then COMPOSE_ARGS+=(-p "$COMPOSE_PROJECT"); fi
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
@@ -26,10 +28,10 @@ case "$RESTORE_FILE" in
 esac
 
 echo 'Deteniendo api y worker…'
-docker compose -f "$COMPOSE_FILE" stop api worker
+docker compose "${COMPOSE_ARGS[@]}" stop api worker
 echo 'Restaurando base de datos…'
-docker compose -f "$COMPOSE_FILE" exec -T postgres \
+docker compose "${COMPOSE_ARGS[@]}" exec -T postgres \
   pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB" < "$TMP"
 echo 'Levantando api y worker…'
-docker compose -f "$COMPOSE_FILE" start api worker
+docker compose "${COMPOSE_ARGS[@]}" start api worker
 echo 'Verificar /api/v1/readyz y un tenant de prueba antes de reanudar operación.'
