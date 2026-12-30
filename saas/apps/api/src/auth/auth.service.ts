@@ -59,9 +59,13 @@ export class AuthService {
       }),
     });
     if (!response.ok) {
-      throw new Error(`Google rechazó el código de autorización (HTTP ${response.status}).`);
+      throw new Error(`Google error en token (HTTP ${response.status})`);
     }
-    const tokens = (await response.json()) as { id_token?: string };
+    const tokens = (await response.json()) as { id_token?: string; error?: string };
+    // Si Google devolvió error en lugar de tokens (ej. prompt=none sin sesión activa)
+    if (tokens.error) {
+      throw new Error(`Google OAuth error: ${tokens.error}`);
+    }
     if (!tokens.id_token) throw new Error('Google no devolvió id_token.');
     // El id_token viene directo del endpoint de Google por TLS; se lee su payload
     // sin reverificar firma (práctica indicada por Google para este flujo).
